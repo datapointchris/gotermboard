@@ -1,6 +1,7 @@
 package gotermboard
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -24,20 +25,29 @@ type ClaudeSession struct {
 	// OpenClaudeSession adds the ask after it, and with a Fallback where the session runs and
 	// why, because that directory may hold another repo's code.
 	Brief string
+	// Ask, where set, is what the session is asked to do on the record, such as a skill to run
+	// on it. Where empty, the session reads the record, says what it would do, then waits.
+	Ask string
+	// Note is what a person typed for the session as it opened. It ends the first message after
+	// a blank line, so the session reads it last and takes it as the direction.
+	Note string
 	// Env is KEY=value pairs the session starts with on top of the program's environment. Inside
 	// tmux they go ahead of claude through env, because a window takes its environment from the
 	// tmux server.
 	Env []string
 }
 
-// sessionAsk follows every brief: the session reads the record before it changes anything.
+// sessionAsk follows a brief with no Ask: the session reads the record before it changes anything.
 const sessionAsk = "Read it, say what it asks for and what you would do, then wait before changing anything."
 
 // brief is the session's first message whole.
 func (s ClaudeSession) brief() string {
-	brief := s.Brief + " " + sessionAsk
+	brief := s.Brief + " " + cmp.Or(s.Ask, sessionAsk)
 	if s.Fallback != "" {
 		brief += fmt.Sprintf(" This session runs in %s, because %s.", s.Dir, s.Fallback)
+	}
+	if s.Note != "" {
+		brief += "\n\n" + s.Note
 	}
 	return brief
 }

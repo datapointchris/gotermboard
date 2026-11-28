@@ -924,11 +924,15 @@ return m.HandOver(handover.Command(context.Background()), func(m *gotermboard.Mo
 })
 ```
 
-`OpenClaudeSession(ClaudeSession{On, Dir, Fallback, Brief, Env})` is a key that opens a Claude
-session on a record. Inside tmux it opens in a window named `claude <On>`, and outside tmux it
-holds the terminal until it ends. `Brief` says what the record is and asks nothing. The brief goes
-on to ask the session to say what it would do and wait. With a `Fallback`, a bare clause such as
-`12 names no one repo`, it then says where the session runs and why. `Env` reaches the session
+`OpenClaudeSession(ClaudeSession{On, Dir, Fallback, Brief, Ask, Note, Env})` is a key that opens a
+Claude session on a record. Inside tmux it opens in a window named `claude <On>`, and outside tmux
+it holds the terminal until it ends. `Brief` says what the record is and asks nothing. `Ask` says
+what to do with it, such as a skill to run. Without one the brief asks the session to say what it
+would do and wait. With a `Fallback`, a bare clause such as `12 names no one repo`, it then says
+where the session runs and why. `Note` is what a person typed for the session, such as at a
+`Typed` question the key asked first. It ends the message after a blank line, so the session reads
+it last and takes it as the direction. A note never rides in a skill's arguments, because Claude
+Code puts every line after a slash command into them. `Env` reaches the session
 inside tmux too, through `env`, because a window takes the tmux server's environment. The command
 ends in a `ClaudeSessionOutcome` either way, whose `Said` says what came of it. Inside tmux that
 is only that the window opened, because tmux answers before claude starts. Outside it, a failed

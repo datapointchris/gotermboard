@@ -48,6 +48,10 @@ func TestAClaudeSessionInTmuxOpensAWindowNamedForItsRecordWithTheBriefWhole(t *t
 	if got, want := string(ran), strings.Join([]string{"new-window", "-n", "claude 12", "-c", dir, "env", "WORK=issue 12", "claude", brief}, "\n")+"\n"; got != want {
 		t.Errorf("tmux ran\n%s\nwant\n%s", got, want)
 	}
+	session.Ask, session.Note = "Take it with `/take-issue 12`.", "leave the api alone"
+	if got, want := session.brief(), "This is issue 12. Take it with `/take-issue 12`. This session runs in "+dir+", because 12 names no one repo.\n\nleave the api alone"; got != want {
+		t.Errorf("a brief with an ask and a note was\n%s\nwant\n%s", got, want)
+	}
 }
 
 type startClaudeSession struct{}
