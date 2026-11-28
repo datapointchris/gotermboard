@@ -717,6 +717,35 @@ rows, and `FooterHints` is their footer's words in order. `BySection` puts them 
 `Section`, each where its first row stands, for an overlay that heads them. A `Model`'s overlay
 lists its rows in one run.
 
+## `floortest.Check` fails a program whose own key hides a shared one
+
+`floortest` holds a program to five keys that every board shares, as `testing/fstest.TestFS` holds
+a file system to `fs.FS`. A program's test builds its model as the program does, sizes it, delivers
+what its `Init` reads, then calls the check:
+
+```go
+tabs.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+floortest.Check(t, tabs, floortest.Has{Views: true, List: true})
+```
+
+| Key | The check passes when |
+| --- | --- |
+| `?` | the keys show on an overlay that names `q`. `esc` closes it |
+| enter, then `esc` | enter changes the screen. `esc` then puts back the screen before enter, or leaves it as enter left it |
+| `/` | where `Has.List` is set, a prompt opens: what is typed shows and hides rows, and `esc` clears it, once or twice |
+| `q` | the program quits |
+| tab | where `Has.Views` is set, another view shows |
+
+`Has` says what the program holds for tab and `/`, because a `tea.Model` cannot say. Without it,
+a tab that does nothing would pass as a program with one view. No key but `q` may quit. tab goes
+last, so every other key acts on the opening view. enter acts on the cursor's starting line. So the
+check fails at enter when the test starts the cursor on a line that neither opens nor folds. The
+check presses no other key and runs none of the program's commands.
+
+The check compares two screens with each run of digits read as one character and each run of
+spaces as one space. A clock on the screen then moves nothing between two reads. It stops at the
+first key that fails, and prints the screen.
+
 ## A key can ask on the footer for a line of text or one key from a menu
 
 `Model.Ask` puts a `Question` on the footer's lines. With `Typed` set it takes one line typed under
