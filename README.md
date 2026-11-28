@@ -754,8 +754,8 @@ first key that fails, and prints the screen.
 
 ## A key can ask on the footer for a line of text or one key from a menu
 
-`Model.Ask` puts a `Question` on the footer's lines. With `Typed` set it takes one line typed under
-the question, and `enter` hands `Answer` what was typed, trimmed. Without it `enter` alone answers,
+`Model.Ask` puts a `Question` on the footer's lines. With `Typed` set, a person types the answer
+under the question. `enter` hands `Answer` what was typed, trimmed. Without it `enter` alone answers,
 for an act that takes no text. `esc` or `ctrl+c` takes the question away and runs `Cancel` where it
 is set, so a board can say that nothing was done. Until one of them every key goes to the question:
 `q` and `?` type themselves, `tab` does nothing, and a paste lands as one line.
@@ -773,9 +773,11 @@ is set, so a board can say that nothing was done. Until one of them every key go
 
 The question draws in bold as written, so its own punctuation ends it. It wraps rather than being
 cut, and so does what `Say` puts on the footer. Each stops at a few lines, the last ending in `…`
-where more was left. The typed line is cut from the left, so its end and the cursor stay on the
-screen, as the filter and the reader's search are. A footer that grows keeps the cursor's row in
-view. The answer runs after the question closes, so it can `Say` what it did, ask another question,
+where more was left. The typed answer wraps at its spaces as it grows, each further line indented
+under the first. So a long note reads whole while the table stays above it. The answer takes at
+most a third of the screen. Past that it shows its last lines, the first opening on `…`, so the
+end and the cursor stay on the screen. The filter and the reader's search stay one line, cut from
+the left. When a key or a paste grows the footer, the cursor's row stays in view. The answer runs after the question closes, so it can `Say` what it did, ask another question,
 or return a command, such as one that opens an editor.
 
 A question about several things names each one in its `Listing`, a `Line` each, drawn above the

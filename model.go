@@ -554,6 +554,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.said = "the display settings were not kept: " + msg.err.Error()
 		}
 	case tea.PasteMsg:
+		// A pasted answer can wrap onto more lines, and that taller footer keeps the cursor in view.
+		footer := len(m.footer())
 		switch m.mode() {
 		case readingMode:
 			m.reading.paste(msg.Content)
@@ -564,6 +566,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		case filteringMode:
 			m.filterLine.paste(msg.Content)
 			m.setFilter(m.filterLine.String())
+		}
+		if len(m.footer()) != footer {
+			m.follow()
 		}
 	case tea.KeyPressMsg:
 		// A footer that grew, as a question or a long answer makes it, keeps the cursor in view.

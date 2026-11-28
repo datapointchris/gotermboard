@@ -880,6 +880,34 @@ func TestAQuestionTakesEveryKeyUntilEnterHandsItTheLineOrEscClosesIt(t *testing.
 	}
 }
 
+func TestATypedAnswerWrapsOntoMoreLinesThenShowsItsEndPastAThirdOfTheScreen(t *testing.T) {
+	var rows []Row
+	for i := range 20 {
+		key := "row-" + strconv.Itoa(i)
+		rows = append(rows, Row{Key: key, Cells: []Cell{C(key, "")}})
+	}
+	var answers []string
+	frame := Frame{Columns: []Column{{Title: ""}}, Groups: []Group{{Key: "g", Rows: rows}}}
+	m := NewModel(askingBoard{fixedBoard{frame}, &answers}, gotermstyle.NewPalette(false))
+	m.Update(tea.WindowSizeMsg{Width: 30, Height: 32})
+	m.Update(typedKey("G"))
+	m.Update(typedKey("m"))
+	m.Update(tea.PasteMsg{Content: "focus on the tests and leave the api alone"})
+	if screen := m.screen(); !strings.Contains(screen, "› focus on the tests and leave\n  the api alone█") || !strings.Contains(screen, "row-19") {
+		t.Errorf("the answer should wrap under its first line with the cursor's row in view:\n%s", screen)
+	}
+	m.Update(spaceKey)
+	m.Update(tea.PasteMsg{Content: strings.Repeat("more words ", 30)})
+	screen := m.screen()
+	if strings.Contains(screen, "focus on") || !strings.Contains(screen, "\n… ") || !strings.HasSuffix(strings.Split(screen, "\nenter answers")[0], "words█") {
+		t.Errorf("an answer past a third of the screen should show its end under a … :\n%s", screen)
+	}
+	m.Update(enterKey)
+	if len(answers) != 1 || !strings.HasPrefix(answers[0], "focus on the tests and leave the api alone more words") {
+		t.Errorf("enter should hand over the whole answer, got %q", answers)
+	}
+}
+
 type choosingBoard struct {
 	fixedBoard
 	answers *[]string

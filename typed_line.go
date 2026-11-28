@@ -62,3 +62,27 @@ func (l *typedLine) draw(prefix string, width int) string {
 	}
 	return prefix + text
 }
+
+// wrapped is the line after prefix with the cursor at its end, wrapped at its spaces to width,
+// each further line indented under the first one's text. Past most lines it shows the last most,
+// so the end being typed stays on the screen, and the first of them opens on … in the indent.
+func (l *typedLine) wrapped(prefix string, width, most int) []string {
+	indent := strings.Repeat(" ", ansi.StringWidth(prefix))
+	lines := strings.Split(ansi.Wrap(l.String()+"█", max(width-len(indent), 1), ""), "\n")
+	most = max(most, 1)
+	cut := len(lines) > most
+	if cut {
+		lines = lines[len(lines)-most:]
+	}
+	for i, line := range lines {
+		lead := indent
+		switch {
+		case i == 0 && cut && indent != "":
+			lead = "…" + indent[1:]
+		case i == 0:
+			lead = prefix
+		}
+		lines[i] = lead + line
+	}
+	return lines
+}

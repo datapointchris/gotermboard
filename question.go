@@ -19,8 +19,9 @@ type Question struct {
 	Listing []Line
 	// Text draws in bold as written, so its own punctuation ends it.
 	Text string
-	// Typed takes one line typed under the question as the answer. Without it enter alone
-	// answers, for an act that takes no text, and Answer is handed an empty string.
+	// Typed takes a line typed under the question as the answer. The line wraps onto further
+	// lines as it grows, up to a third of the question's room, then shows its end. Without
+	// it enter alone answers, for an act that takes no text, and Answer is handed an empty string.
 	Typed bool
 	// Choices are the answers a single key picks, drawn under Text a line each, as a menu. A key
 	// naming one closes the question and hands Answer that Key, and every other key but esc and
@@ -105,10 +106,11 @@ func (m *Model) choosing(key tea.KeyPressMsg) tea.Cmd {
 // keys that answer. The question's text takes the room its choices and a line of the listing
 // leave, so the whole of what is confirmed shows, and the listing gives way to both.
 func (m *Model) questionLines(room int) (lines []string, keys string) {
-	below := len(m.asking.Choices) + min(len(m.asking.Listing), 1)
+	var answer []string
 	if m.asking.typed() {
-		below++
+		answer = m.answer.wrapped("› ", m.width, room/typedAnswerShare)
 	}
+	below := len(m.asking.Choices) + min(len(m.asking.Listing), 1) + len(answer)
 	for _, line := range m.wrapped(m.asking.Text, max(room-below, footerTextLines), "") {
 		lines = append(lines, m.painter.bold(line))
 	}
@@ -122,11 +124,15 @@ func (m *Model) questionLines(room int) (lines []string, keys string) {
 		}
 		keys = strings.Join(picks, " ") + " chooses  esc cancels"
 	case m.asking.typed():
-		lines = append(lines, m.answer.draw("› ", m.width))
+		lines = append(lines, answer...)
 		keys = "enter answers  esc cancels  ctrl+u clears"
 	}
 	return append(m.listingLines(room-len(lines)), lines...), keys
 }
+
+// typedAnswerShare is the part of a question's room that its typed answer may wrap onto, as one
+// in this many lines. A long answer then shows its end, so the table stays in view above it.
+const typedAnswerShare = 3
 
 // listingLines is the open question's Listing in room lines at most, the last saying how many
 // more there were where it held more than that.
