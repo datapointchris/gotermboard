@@ -39,10 +39,13 @@ marker" — and never quote it.
   key and paste as it enters, so a new place that draws such text strips it too. Key hints, a
   tab's name and a source's name are not stripped, because a program writes them in its own
   code. The stored value keeps its bytes. `terminal_controls_test.go` draws each place.
-- **`floortest.Check` presses only `?`, enter, `esc`, `/`, `q` and tab, and runs no command of
-  the program's.** Every board already binds those keys, so the check forces none on a program.
-  Its test starts no read. Each further key it asked for would force that key on every program
-  that calls it.
+- **`floortest.Check` presses only `?`, enter, `esc`, `/`, `q` and tab.** Every board already
+  binds those keys, so the check forces none on a program. Each further key it asked for would
+  force that key on every program that calls it.
+- **`floortest.Check` runs each key's commands and hands their messages back before it reads the
+  screen.** Bubble Tea keeps I/O out of `Update`. So when enter reads a record, the reader opens
+  only once that command answers. The check abandons a command still running after 200 ms, as a
+  clock's `tea.Tick` is. A read slower than that fails at enter.
 - **Colors come from the TUI theme file through gotermstyle, or ANSI 0–15 without one**, so
   a board follows the terminal's theme. A color named as a theme role reads the file. A color
   given as an ANSI code stays that code.

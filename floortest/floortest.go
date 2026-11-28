@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -44,8 +45,11 @@ const unmatched = "‽⁂‽"
 //   - tab shows another view where Has.Views is set.
 //
 // No key but q may quit. tab goes last, so every other key acts on the board's opening view.
-// It presses no other key and runs none of the board's commands. board is ready to draw: sized
-// by a tea.WindowSizeMsg, with what its Init reads delivered. enter acts on the cursor's starting
+// It presses no other key. Check runs a key's commands as the event loop runs them, and hands
+// each message back to the board before it reads the screen, so a reader that opens once its read
+// answers passes. A command still running after wait is abandoned, as a clock's tea.Tick is. So
+// a floor key whose command writes writes in the test. board is ready to draw: sized by a
+// tea.WindowSizeMsg, with what its Init reads delivered. enter acts on the cursor's starting
 // line, so the board starts the cursor where enter opens or folds.
 func Check(t testing.TB, board tea.Model, has Has) {
 	t.Helper()
@@ -90,10 +94,104 @@ type floor struct{ board tea.Model }
 func (f *floor) press(key tea.KeyPressMsg) (screen, error) {
 	board, cmd := f.board.Update(key)
 	f.board = board
-	if quits(cmd) {
+	if f.deliver(cmd) {
 		return nil, fmt.Errorf("%s quit the program", key)
 	}
 	return f.screen(), nil
+}
+
+const (
+	// wait is how long the check waits on one of the board's commands. A read over a test's
+	// fixtures answers well inside it, and a tea.Tick driving a clock or a spinner does not.
+	wait = 200 * time.Millisecond
+	// most caps the messages that go back to the board after one key. Without it, an Update that
+	// returns the command that sent its message would loop for ever.
+	most = 64
+)
+
+// deliver runs cmd as the event loop does. Each message it answers goes to the board, and then
+// deliver runs what Update returned for it. It reports whether a message quit.
+func (f *floor) deliver(cmd tea.Cmd) bool {
+	left := most
+	return f.run([]tea.Cmd{cmd}, &left)
+}
+
+// run runs cmds at once, as a tea.BatchMsg's are run, and hands on what each answers.
+func (f *floor) run(cmds []tea.Cmd, left *int) bool {
+	for _, msg := range answers(cmds) {
+		if f.receive(msg, left) {
+			return true
+		}
+	}
+	return false
+}
+
+// receive unpacks a batch or a sequence, and hands any other message to the board.
+func (f *floor) receive(msg tea.Msg, left *int) bool {
+	switch msg := msg.(type) {
+	case nil:
+		return false
+	case tea.QuitMsg:
+		return true
+	case tea.BatchMsg:
+		return f.run(msg, left)
+	}
+	if cmds, ok := sequence(msg); ok {
+		for _, cmd := range cmds {
+			if f.run([]tea.Cmd{cmd}, left) {
+				return true
+			}
+		}
+		return false
+	}
+	if *left == 0 {
+		return false
+	}
+	*left--
+	board, cmd := f.board.Update(msg)
+	f.board = board
+	return f.run([]tea.Cmd{cmd}, left)
+}
+
+var cmdType = reflect.TypeFor[tea.Cmd]()
+
+// sequence reads the message tea.Sequence's command answers. Its type is unexported, so the check
+// knows it as a slice of commands that is no tea.BatchMsg.
+func sequence(msg tea.Msg) ([]tea.Cmd, bool) {
+	v := reflect.ValueOf(msg)
+	if v.Kind() != reflect.Slice || v.Type().Elem() != cmdType {
+		return nil, false
+	}
+	cmds := make([]tea.Cmd, v.Len())
+	for i := range cmds {
+		cmds[i], _ = v.Index(i).Interface().(tea.Cmd)
+	}
+	return cmds, true
+}
+
+// answers calls each command at once and returns, in cmds' order, what each answered before
+// wait ran out. A command still running then keeps its goroutine until it returns.
+func answers(cmds []tea.Cmd) []tea.Msg {
+	type answer struct {
+		i   int
+		msg tea.Msg
+	}
+	cmds = slices.DeleteFunc(slices.Clone(cmds), func(cmd tea.Cmd) bool { return cmd == nil })
+	answered := make(chan answer, len(cmds))
+	for i, cmd := range cmds {
+		go func() { answered <- answer{i, cmd()} }()
+	}
+	msgs := make([]tea.Msg, len(cmds))
+	deadline := time.After(wait)
+	for range cmds {
+		select {
+		case a := <-answered:
+			msgs[a.i] = a.msg
+		case <-deadline:
+			return msgs
+		}
+	}
+	return msgs
 }
 
 func (f *floor) keysOverlay() error {
@@ -175,9 +273,10 @@ func (f *floor) nextView() error {
 	return nil
 }
 
+// quit runs q's commands on a copy of the floor, so tab still acts on the board as q found it.
 func (f *floor) quit() error {
-	_, cmd := f.board.Update(typed('q'))
-	if !quits(cmd) {
+	board, cmd := f.board.Update(typed('q'))
+	if !(&floor{board: board}).deliver(cmd) {
 		return fmt.Errorf("q did not quit:\n%s", f.screen())
 	}
 	return nil
@@ -237,39 +336,4 @@ func namesQuit(line string) bool {
 	return slices.Contains(strings.FieldsFunc(line, func(r rune) bool {
 		return unicode.IsSpace(r) || r == '/' || r == ','
 	}), "q")
-}
-
-var (
-	quitCode = codeOf(tea.Quit)
-	// listCodes is the code of the closure tea.Batch builds and the one tea.Sequence builds. Every
-	// batch shares its closure's code, and so does every sequence.
-	listCodes = []uintptr{codeOf(tea.Batch(tea.Quit, tea.Quit)), codeOf(tea.Sequence(tea.Quit, tea.Quit))}
-)
-
-func codeOf(cmd tea.Cmd) uintptr { return reflect.ValueOf(cmd).Pointer() }
-
-// quits says cmd ends the program: it is tea.Quit, or a batch or a sequence holding it. It calls
-// only the closures tea.Batch and tea.Sequence build, which hand back their commands and run
-// none, so no command of the board's runs.
-func quits(cmd tea.Cmd) bool {
-	if cmd == nil {
-		return false
-	}
-	code := codeOf(cmd)
-	if code == quitCode {
-		return true
-	}
-	if !slices.Contains(listCodes, code) {
-		return false
-	}
-	cmds := reflect.ValueOf(cmd())
-	if cmds.Kind() != reflect.Slice {
-		return false
-	}
-	for i := range cmds.Len() {
-		if inner, ok := cmds.Index(i).Interface().(tea.Cmd); ok && quits(inner) {
-			return true
-		}
-	}
-	return false
 }

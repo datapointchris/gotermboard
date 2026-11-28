@@ -62,3 +62,45 @@ func TestTheSampleBoardMeetsTheFloor(t *testing.T) {
 		t.Errorf("a board action on / should fail the check at /, got %v", err)
 	}
 }
+
+// readerBoard keeps I/O out of Update: enter opens its reader once a read command answers, beside
+// a clock's tick, and q quits through a closure of its own.
+type readerBoard struct{ keys, open bool }
+
+type readAnswered struct{}
+
+func (b readerBoard) Init() tea.Cmd { return nil }
+
+func (b readerBoard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case readAnswered:
+		b.open = true
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "?":
+			b.keys = true
+		case "esc":
+			b.keys, b.open = false, false
+		case "enter":
+			tick := tea.Tick(time.Hour, func(time.Time) tea.Msg { return nil })
+			return b, tea.Batch(tick, func() tea.Msg { return readAnswered{} })
+		case "q":
+			return b, func() tea.Msg { return tea.QuitMsg{} }
+		}
+	}
+	return b, nil
+}
+
+func (b readerBoard) View() tea.View {
+	switch {
+	case b.keys:
+		return tea.NewView("enter read  q quit")
+	case b.open:
+		return tea.NewView("the plan, in full")
+	}
+	return tea.NewView("> write the plan")
+}
+
+func TestABoardWhoseEnterReadsThroughACommandMeetsTheFloor(t *testing.T) {
+	Check(t, readerBoard{}, Has{})
+}

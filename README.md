@@ -740,7 +740,13 @@ floortest.Check(t, tabs, floortest.Has{Views: true, List: true})
 a tab that does nothing would pass as a program with one view. No key but `q` may quit. tab goes
 last, so every other key acts on the opening view. enter acts on the cursor's starting line. So the
 check fails at enter when the test starts the cursor on a line that neither opens nor folds. The
-check presses no other key and runs none of the program's commands.
+check presses no other key.
+
+The check runs each command a key returns, as the event loop does, and hands its message back
+before it reads the screen. It follows `tea.Batch` and `tea.Sequence`, and reads a `tea.QuitMsg`
+as a quit. When enter's reader opens only once its read answers, enter passes. When `q` quits
+through the program's own closure, `q` passes. The check abandons a command still running after
+200 ms, as a clock's `tea.Tick` is. When a floor key's command writes, it writes in the test.
 
 The check compares two screens with each run of digits read as one character and each run of
 spaces as one space. A clock on the screen then moves nothing between two reads. It stops at the
