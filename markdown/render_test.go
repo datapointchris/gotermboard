@@ -172,3 +172,14 @@ func TestACallerColorsWhatItRecognizesInProseAndNeverInCode(t *testing.T) {
 		}
 	}
 }
+
+// A caller fences a stranger's code, which may hold fences of its own, one of them split by a
+// terminal control that the renderer strips. Every line still draws inside the one box.
+func TestAFenceHoldsCodeThatCarriesItsOwnFences(t *testing.T) {
+	code := "``\x1b[0m`\n# not a heading"
+	lines := texts(New(nil).Lines(Fence("code", code)+"\n\nafter\n", 40))
+	want := []string{"╭─ code", "│ ```", "│ # not a heading", "╰─", "", "after"}
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the fenced code drew as %q, want %q", lines, want)
+	}
+}
