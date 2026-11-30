@@ -194,6 +194,9 @@ type Column struct {
 	// within what the other columns leave, and a narrow screen cuts it before them. Only the first
 	// column marked past the first counts, because the first holds each row's indent.
 	Cut bool
+	// NarrowsLast keeps the column's width while a narrow screen can take width from the other
+	// columns, for the column that names each row.
+	NarrowsLast bool
 	// gap is the spaces the layout leaves ahead of the column, where Look.Spread deals it more
 	// than columnGap's two.
 	gap int
@@ -1177,10 +1180,22 @@ func layout(columns []Column, nodes []node, width int, look Look) ([]Column, []i
 			widths[i] = min(widths[i], c.Max)
 		}
 	}
+	later := narrowsLast(columns)
 	if look.Spread && !lastLines && !cuts {
-		return spread(columns, widths, width)
+		return spread(columns, widths, width, later)
 	}
-	return columns, squeeze(widths, width, cut, lastLines)
+	return columns, squeeze(widths, width, cut, lastLines, later)
+}
+
+// narrowsLast is the index of each column marked NarrowsLast.
+func narrowsLast(columns []Column) []int {
+	var later []int
+	for i, c := range columns {
+		if c.NarrowsLast {
+			later = append(later, i)
+		}
+	}
+	return later
 }
 
 // spread fills width with the columns at their own widths, dealing what they leave out
@@ -1188,10 +1203,10 @@ func layout(columns []Column, nodes []node, width int, look Look) ([]Column, []i
 // its last column taking the slack. A column with no title continues the one before it, so
 // it keeps columnGap and takes none of the slack. Columns wider than width give way through
 // narrowWidest, and the last is cut to what is left.
-func spread(columns []Column, widths []int, width int) ([]Column, []int) {
+func spread(columns []Column, widths []int, width int, later []int) ([]Column, []int) {
 	last := len(widths) - 1
 	if last < 1 {
-		return columns, squeeze(widths, width, -1, false)
+		return columns, squeeze(widths, width, -1, false, later)
 	}
 	used := func() int {
 		sum := len(columnGap) * last
@@ -1200,7 +1215,7 @@ func spread(columns []Column, widths []int, width int) ([]Column, []int) {
 		}
 		return sum
 	}
-	narrowWidest(widths, func() bool { return used() > width })
+	narrowWidest(widths, func() bool { return used() > width }, later)
 	slack := width - used()
 	if slack <= 0 {
 		widths[last] = max(widths[last]+slack, 0)
@@ -1234,8 +1249,8 @@ const cutColumnFloor = 24
 // a column short of the last, that column keeps its widest Cut while it fits, and otherwise gives
 // way first, down to cutColumnFloor. The last column then keeps its own width, or the floor where
 // lastLines says a row or group wraps or cuts a line there. With no such column, the last keeps
-// the floor.
-func squeeze(widths []int, width, cut int, lastLines bool) []int {
+// the floor. The columns at later give way only once the others have.
+func squeeze(widths []int, width, cut int, lastLines bool, later []int) []int {
 	last := len(widths) - 1
 	if last < 0 {
 		return widths
@@ -1250,7 +1265,7 @@ func squeeze(widths []int, width, cut int, lastLines bool) []int {
 		return sum
 	}
 	if cut < 0 || cut == last {
-		narrowWidest(widths, func() bool { return fixed()+cutColumnFloor > width }, last)
+		narrowWidest(widths, func() bool { return fixed()+cutColumnFloor > width }, later, last)
 		widths[last] = max(width-fixed(), 0)
 		return widths
 	}
@@ -1259,7 +1274,7 @@ func squeeze(widths []int, width, cut int, lastLines bool) []int {
 		lastLeast = max(lastLeast, cutColumnFloor)
 	}
 	cutLeast := min(widths[cut], cutColumnFloor)
-	narrowWidest(widths, func() bool { return fixed()+cutLeast+lastLeast > width }, cut, last)
+	narrowWidest(widths, func() bool { return fixed()+cutLeast+lastLeast > width }, later, cut, last)
 	widths[cut] = max(min(widths[cut], width-fixed()-lastLeast), cutLeast)
 	widths[last] = max(width-fixed()-widths[cut], 0)
 	return widths
@@ -1269,8 +1284,14 @@ func squeeze(widths []int, width, cut int, lastLines bool) []int {
 const narrowestColumn = 6
 
 // narrowWidest takes a column at a time from the widest of widths but those at kept while over
-// holds, stopping once the widest is down to narrowestColumn.
-func narrowWidest(widths []int, over func() bool, kept ...int) {
+// holds, stopping once the widest is down to narrowestColumn. The columns at later give way only
+// once every other column has.
+func narrowWidest(widths []int, over func() bool, later []int, kept ...int) {
+	takeFromWidest(widths, over, slices.Concat(kept, later))
+	takeFromWidest(widths, over, kept)
+}
+
+func takeFromWidest(widths []int, over func() bool, kept []int) {
 	for over() {
 		widest := -1
 		for i, w := range widths {

@@ -365,6 +365,21 @@ func TestACutColumnTakesItsWidestCutAndANarrowScreenCutsItBeforeTheColumnsAfterI
 	}
 }
 
+func TestANarrowScreenTakesFromTheOtherColumnsBeforeOneThatNarrowsLast(t *testing.T) {
+	name := "a run's name that is fifty cells long, every cell"
+	kind := "a kind thirty cells long, too."
+	frame := Frame{
+		Columns: []Column{{Title: "", Max: 60, NarrowsLast: true}, {Title: "KIND", Max: 30}, {Title: "DETAIL"}},
+		Groups: []Group{{Key: "g", Title: Line{C("G", Bold)}, Rows: []Row{
+			{Key: "r", Cells: []Cell{C(name, ""), C(kind, ""), C("a detail of some length here", "")}},
+		}}},
+	}
+	screen := ansi.Strip(Once(fixedBoard{frame}, gotermstyle.NewPalette(false), 100, 10))
+	if !strings.Contains(screen, name) || strings.Contains(screen, kind) || !strings.Contains(screen, "a kind thirty") {
+		t.Fatalf("at 100 wide, the name should show whole and the kind give way:\n%s", screen)
+	}
+}
+
 func TestTitlesTakeALineOfTheirOwnWhereTheFirstGroupsLabelIsWiderThanItsColumn(t *testing.T) {
 	const label = "a channel whose label runs long"
 	frame := Frame{
