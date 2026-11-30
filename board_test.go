@@ -365,18 +365,22 @@ func TestACutColumnTakesItsWidestCutAndANarrowScreenCutsItBeforeTheColumnsAfterI
 	}
 }
 
-func TestANarrowScreenTakesFromTheOtherColumnsBeforeOneThatNarrowsLast(t *testing.T) {
+func TestANarrowScreenTakesFromTheOtherColumnsDownToTheirMinBeforeOneThatNarrowsLast(t *testing.T) {
 	name := "a run's name that is fifty cells long, every cell"
 	kind := "a kind thirty cells long, too."
 	frame := Frame{
-		Columns: []Column{{Title: "", Max: 60, NarrowsLast: true}, {Title: "KIND", Max: 30}, {Title: "DETAIL"}},
+		Columns: []Column{{Title: "", Max: 60, NarrowsLast: true}, {Title: "KIND", Min: 20, Max: 30}, {Title: "DETAIL"}},
 		Groups: []Group{{Key: "g", Title: Line{C("G", Bold)}, Rows: []Row{
 			{Key: "r", Cells: []Cell{C(name, ""), C(kind, ""), C("a detail of some length here", "")}},
 		}}},
 	}
-	screen := ansi.Strip(Once(fixedBoard{frame}, gotermstyle.NewPalette(false), 100, 10))
+	screen := ansi.Strip(Once(fixedBoard{frame}, gotermstyle.NewPalette(false), 104, 10))
 	if !strings.Contains(screen, name) || strings.Contains(screen, kind) || !strings.Contains(screen, "a kind thirty") {
-		t.Fatalf("at 100 wide, the name should show whole and the kind give way:\n%s", screen)
+		t.Fatalf("at 104 wide, the name should show whole and the kind give way:\n%s", screen)
+	}
+	screen = ansi.Strip(Once(fixedBoard{frame}, gotermstyle.NewPalette(false), 80, 10))
+	if strings.Contains(screen, name) || !strings.Contains(screen, "a kind thirty cells") {
+		t.Fatalf("at 80 wide, the kind should keep its Min of 20 and the name give way:\n%s", screen)
 	}
 }
 
