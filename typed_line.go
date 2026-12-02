@@ -49,6 +49,33 @@ func (l *typedLine) paste(content string) {
 	l.runes = append(l.runes, []rune(terminalcontrol.Strip(strings.Join(strings.Fields(content), " ")))...)
 }
 
+// pasteLines adds text with its newlines kept, as a box takes a paste, and each line's terminal
+// controls out.
+func (l *typedLine) pasteLines(text string) {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = terminalcontrol.Strip(line)
+	}
+	l.runes = append(l.runes, []rune(strings.Join(lines, "\n"))...)
+}
+
+// boxed is the text with the cursor at its end, each line wrapped at its spaces to width, as
+// height lines. Past height it shows the last ones, so the end being typed stays on the screen,
+// and short of it the rest are blank.
+func (l *typedLine) boxed(width, height int) []string {
+	var lines []string
+	for _, line := range strings.Split(l.String()+"█", "\n") {
+		lines = append(lines, strings.Split(ansi.Wrap(line, width, ""), "\n")...)
+	}
+	if len(lines) > height {
+		lines = lines[len(lines)-height:]
+	}
+	for len(lines) < height {
+		lines = append(lines, "")
+	}
+	return lines
+}
+
 func (l *typedLine) set(text string) { l.runes = []rune(text) }
 
 func (l *typedLine) String() string { return string(l.runes) }

@@ -23,6 +23,13 @@ type Question struct {
 	// lines as it grows, up to a third of the question's room, then shows its end. Without
 	// it enter alone answers, for an act that takes no text, and Answer is handed an empty string.
 	Typed bool
+	// Box, where above 1, takes the answer in a bordered box that many lines tall under Text,
+	// so what the screen shows above stays in view while an answer of several lines is written.
+	// alt+enter or shift+enter starts a new line, and a paste keeps its newlines. A box is
+	// typed whether or not Typed is set.
+	Box int
+	// Draft starts the answer with text, such as an answer Kept from an earlier esc.
+	Draft string
 	// Choices are the answers a single key picks, drawn under Text a line each, as a menu. A key
 	// naming one closes the question and hands Answer that Key, and every other key but esc and
 	// ctrl+c does nothing, enter included. Typed is ignored where Choices are set.
@@ -33,6 +40,9 @@ type Question struct {
 	Answer func(typed string) tea.Cmd
 	// Cancel, where set, runs on esc or ctrl+c, so a board can say that nothing was done.
 	Cancel func() tea.Cmd
+	// Kept, where set, takes what was typed, trimmed, when esc or ctrl+c closes the question.
+	// It runs before Cancel, so a board can offer the text as the next Draft.
+	Kept func(typed string)
 }
 
 // Choice is one answer of a Question's menu.
@@ -47,16 +57,24 @@ type Choice struct {
 // and ? type themselves and tab changes no tab.
 func (m *Model) Ask(q Question) {
 	m.asking, m.answer = &q, typedLine{}
+	m.answer.pasteLines(q.Draft)
 }
 
-// typed says the question takes a line typed under it.
-func (q *Question) typed() bool { return q.Typed && len(q.Choices) == 0 }
+// typed says the question takes text typed under it.
+func (q *Question) typed() bool { return (q.Typed || q.boxed()) && len(q.Choices) == 0 }
+
+// boxed says the question takes its answer in a box of several lines.
+func (q *Question) boxed() bool { return q.Box > 1 && len(q.Choices) == 0 }
 
 // answering is a key while a question is open.
 func (m *Model) answering(key tea.KeyPressMsg) tea.Cmd {
 	q := m.asking
 	if len(q.Choices) > 0 {
 		return m.choosing(key)
+	}
+	if pressed := key.String(); q.boxed() && (pressed == "alt+enter" || pressed == "shift+enter") {
+		m.answer.runes = append(m.answer.runes, '\n')
+		return nil
 	}
 	switch m.answer.press(key) {
 	case lineEntered:
@@ -70,11 +88,25 @@ func (m *Model) answering(key tea.KeyPressMsg) tea.Cmd {
 		}
 	case lineCanceled:
 		m.asking = nil
+		if q.Kept != nil {
+			q.Kept(strings.TrimSpace(m.answer.String()))
+		}
 		if q.Cancel != nil {
 			return q.Cancel()
 		}
 	}
 	return nil
+}
+
+// pasted adds a paste to the open question's answer: with its lines in a box, as one line
+// otherwise.
+func (m *Model) pasted(content string) {
+	switch {
+	case m.asking.boxed():
+		m.answer.pasteLines(content)
+	case m.asking.typed():
+		m.answer.paste(content)
+	}
 }
 
 // choosing is a key while a question with Choices is open: the key naming a choice answers, esc
@@ -107,12 +139,19 @@ func (m *Model) choosing(key tea.KeyPressMsg) tea.Cmd {
 // leave, so the whole of what is confirmed shows, and the listing gives way to both.
 func (m *Model) questionLines(room int) (lines []string, keys string) {
 	var answer []string
-	if m.asking.typed() {
+	switch {
+	case m.asking.boxed():
+		answer = m.answerBox(max(1, min(m.asking.Box, (room-2)/2)))
+	case m.asking.typed():
 		answer = m.answer.wrapped("› ", m.width, room/typedAnswerShare)
 	}
 	below := len(m.asking.Choices) + min(len(m.asking.Listing), 1) + len(answer)
 	for _, line := range m.wrapped(m.asking.Text, max(room-below, footerTextLines), "") {
 		lines = append(lines, m.painter.bold(line))
+	}
+	esc := "esc cancels"
+	if m.asking.Kept != nil {
+		esc = "esc keeps it for later"
 	}
 	keys = "enter confirms  esc cancels"
 	switch {
@@ -123,11 +162,27 @@ func (m *Model) questionLines(room int) (lines []string, keys string) {
 			picks[i] = choice.Key
 		}
 		keys = strings.Join(picks, " ") + " chooses  esc cancels"
+	case m.asking.boxed():
+		lines = append(lines, answer...)
+		keys = "enter answers  alt+enter new line  " + esc + "  ctrl+u clears"
 	case m.asking.typed():
 		lines = append(lines, answer...)
-		keys = "enter answers  esc cancels  ctrl+u clears"
+		keys = "enter answers  " + esc + "  ctrl+u clears"
 	}
 	return append(m.listingLines(room-len(lines)), lines...), keys
+}
+
+// answerBox is the answer typed so far in a box with height lines inside its border, which
+// draws in the rules' gray.
+func (m *Model) answerBox(height int) []string {
+	inner := max(1, m.width-4)
+	rule := strings.Repeat("─", max(0, m.width-2))
+	side := m.painter.cell(C("│", RuleCode))
+	box := []string{m.painter.cell(C("╭"+rule+"╮", RuleCode))}
+	for _, line := range m.answer.boxed(inner, height) {
+		box = append(box, side+" "+line+strings.Repeat(" ", max(0, inner-ansi.StringWidth(line)))+" "+side)
+	}
+	return append(box, m.painter.cell(C("╰"+rule+"╯", RuleCode)))
 }
 
 // typedAnswerShare is the part of a question's room that its typed answer may wrap onto, as one

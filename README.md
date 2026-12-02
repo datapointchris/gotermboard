@@ -752,7 +752,7 @@ The check compares two screens with each run of digits read as one character and
 spaces as one space. A clock on the screen then moves nothing between two reads. It stops at the
 first key that fails, and prints the screen.
 
-## A key can ask on the footer for a line of text or one key from a menu
+## A key can ask on the footer for a line of text, a box of lines, or one key from a menu
 
 `Model.Ask` puts a `Question` on the footer's lines. With `Typed` set, a person types the answer
 under the question. `enter` hands `Answer` what was typed, trimmed. Without it `enter` alone answers,
@@ -779,6 +779,14 @@ most a third of the screen. Past that it shows its last lines, the first opening
 end and the cursor stay on the screen. The filter and the reader's search stay one line, cut from
 the left. When a key or a paste grows the footer, the cursor's row stays in view. The answer runs after the question closes, so it can `Say` what it did, ask another question,
 or return a command, such as one that opens an editor.
+
+For an answer of several lines, `Box` sets how many lines tall a bordered box under the question
+is. `alt+enter` or `shift+enter` starts a new line in it, and a paste keeps its newlines. `enter`
+hands `Answer` every line, trimmed at its ends. The box takes at most half of the question's room,
+so the open row's text stays readable above it. Past its height the box shows its last lines, so
+the end and the cursor stay in view. `Kept` takes what was typed when `esc` closes the question,
+and `Draft` starts the next question on that text. So a reply left unsent is still there when the
+key is pressed again.
 
 A question about several things names each one in its `Listing`, a `Line` each, drawn above the
 question and cut at the screen's edge. The listing takes the screen above the footer and leaves the

@@ -899,6 +899,54 @@ func TestAQuestionTakesEveryKeyUntilEnterHandsItTheLineOrEscClosesIt(t *testing.
 	}
 }
 
+type boxBoard struct {
+	fixedBoard
+	answers *[]string
+	draft   *string
+}
+
+func (b boxBoard) Actions() []Action {
+	return []Action{{Keys: []string{"r"}, Run: func(m *Model) tea.Cmd {
+		m.Ask(Question{Text: "reply:", Box: 4, Draft: *b.draft, Kept: func(typed string) { *b.draft = typed }, Answer: func(typed string) tea.Cmd {
+			*b.answers = append(*b.answers, typed)
+			return nil
+		}})
+		return nil
+	}}}
+}
+
+// A box takes several lines under the table, alt+enter starting each, and enter hands them over.
+// esc keeps what was typed, and the next question opens on it.
+func TestABoxTakesLinesUntilEnterAndEscKeepsThemForTheNextAsk(t *testing.T) {
+	var rows []Row
+	for i := range 20 {
+		key := "row-" + strconv.Itoa(i)
+		rows = append(rows, Row{Key: key, Cells: []Cell{C(key, "")}})
+	}
+	var answers []string
+	draft := ""
+	frame := Frame{Columns: []Column{{Title: ""}}, Groups: []Group{{Key: "g", Rows: rows}}}
+	m := NewModel(boxBoard{fixedBoard{frame}, &answers, &draft}, gotermstyle.NewPalette(false))
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 20})
+	altEnter := tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt}
+	for _, key := range []tea.KeyPressMsg{typedKey("r"), typedKey("a"), altEnter, typedKey("b")} {
+		m.Update(key)
+	}
+	if screen := m.screen(); !strings.Contains(screen, "row-0") || !strings.Contains(screen, "│ a ") || !strings.Contains(screen, "│ b█") || !strings.Contains(screen, "╰") {
+		t.Errorf("the box should draw each typed line under the table:\n%s", screen)
+	}
+	m.Update(enterKey)
+	if len(answers) != 1 || answers[0] != "a\nb" {
+		t.Fatalf("answers %q, want the two lines enter handed over", answers)
+	}
+	for _, key := range []tea.KeyPressMsg{typedKey("r"), typedKey("c"), {Code: tea.KeyEscape}, typedKey("r")} {
+		m.Update(key)
+	}
+	if draft != "c" || !strings.Contains(m.screen(), "│ c█") {
+		t.Errorf("esc kept %q and the next box shows:\n%s\nwant c kept and shown again", draft, m.screen())
+	}
+}
+
 func TestATypedAnswerWrapsOntoMoreLinesThenShowsItsEndPastAThirdOfTheScreen(t *testing.T) {
 	var rows []Row
 	for i := range 20 {

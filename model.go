@@ -560,9 +560,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		case readingMode:
 			m.reading.paste(msg.Content)
 		case askingMode:
-			if m.asking.typed() {
-				m.answer.paste(msg.Content)
-			}
+			m.pasted(msg.Content)
 		case filteringMode:
 			m.filterLine.paste(msg.Content)
 			m.setFilter(m.filterLine.String())
