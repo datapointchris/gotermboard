@@ -21,9 +21,14 @@ type KeyAction[H any] struct {
 	Label   string
 	// Footer is the footer's words for the key, or empty to leave it to the ? overlay.
 	Footer string
-	// Leads puts the key's words ahead of every other key's in the footer, as a key that leaves
-	// the screen for another place does, while the key's precedence stays where its layer has it.
-	Leads bool
+	// Goes marks a key that leaves the screen for another place rather than acting on the row,
+	// as t, i and esc back do. A Model whose header shows names it on the header's go line and
+	// leaves it out of the footer. A footer that shows it puts its words ahead of every other
+	// key's, while the key's precedence stays where its layer has it.
+	Goes bool
+	// Toward is the go line's words for the key now, naming where it goes, such as
+	// "t orders: customer Acme". Nil uses Footer and Count.
+	Toward func(H) string
 	// Count says what the key would act on now. Where it says more than one, the footer gives
 	// the number after the key's words, as "t go to (3)". Nil counts nothing.
 	Count func(H) int
@@ -174,7 +179,7 @@ func RunKey[H any](host H, actions []KeyAction[H], key string) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// FooterHints is the footer's words for actions, each row that Leads first, leaving out each row
+// FooterHints is the footer's words for actions, each row that Goes first, leaving out each row
 // that leaves its key to the ? overlay.
 func FooterHints[H any](actions []KeyAction[H]) []string {
 	var hints []string
@@ -198,11 +203,19 @@ func FooterHintsFor[H any](host H, actions []KeyAction[H]) []string {
 	return hints
 }
 
-// footerOrder is actions as the footer lists them: each that Leads, then the rest, each set in
+// footerOrder is actions as the footer lists them: each that Goes, then the rest, each set in
 // the order it came.
 func footerOrder[H any](actions []KeyAction[H]) []KeyAction[H] {
-	leading := slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return !action.Leads })
-	return append(leading, slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return action.Leads })...)
+	leading := slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return !action.Goes })
+	return append(leading, slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return action.Goes })...)
+}
+
+// goWords is the go line's words for one key that Goes: its Toward, else its footer words.
+func goWords[H any](host H, action KeyAction[H]) string {
+	if action.Toward != nil {
+		return action.Toward(host)
+	}
+	return footerWords(host, action)
 }
 
 func footerWords[H any](host H, action KeyAction[H]) string {

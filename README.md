@@ -100,6 +100,22 @@ programs on one file keep each other's tabs. Nothing is written without the call
 programs share one file, the file holds whichever moved last, so a program starting itself again
 names its own tab from this.
 
+## A screen opens on a header naming where it is and where each key goes
+
+Inside `Tabs`, or wherever a frame names a `Where`, a screen opens on up to three lines. This is
+breadcrumb navigation, as k9s draws over each resource it drills into.
+
+- **The where line is the tab's name, then each step of the frame's `Where`,** bold on a tinted
+  bar. A path wider than the screen cuts its widest step first, then drops its outermost.
+- **The about line is the frame's `About`,** one sentence on what the screen shows. Empty uses
+  the tab's `Purpose`.
+- **The go line names each key that `Goes`, with where it leads now.** `t`, `i` and a board's
+  back key each leave the screen, so each sets `Goes`. A key's `Toward` gives its words, such as
+  `l orders of Acme`. Without `Toward`, the line reads the key's footer words.
+- **Under a header, the footer names the board's own keys for the row, then `? every key`.** The
+  table's and the tabs' keys act the same on every screen, so `?` lists them. The go line already
+  names each key that `Goes`, so the footer leaves those out.
+
 ## A row jumps to the tab that shows what it names, and esc comes back
 
 A jump is a back stack, as a browser's history or Vim's jumplist is. A row or a group lists
@@ -108,8 +124,9 @@ The package gives no kind a meaning. A board implementing `EntityBoard` names th
 shows, so `t` on a row naming one goes to that tab, pushing the tab it left. Where what a row
 names goes to more than one place, `t` lists them by number and goes to the one typed.
 
-- **`t` and `i` lead the footer, each with how many places it would go where there are several**,
-  as `t go to (3)`. They leave the screen, so a narrow footer never cuts them first.
+- **`t` and `i` go on the header's go line, each with how many places it would go where there are
+  several**, as `t go to (3)`. With no header they lead the footer, so a narrow footer never cuts
+  them first.
 - **`EntityLabeler` lets a board name each thing in the numbered list**, such as a session by
   its title, with the id dim after it. Without it, the list reads the kind and the id.
 - **A tab's `Purpose` opens its `?` overlay.** It is one sentence saying what the tab answers.

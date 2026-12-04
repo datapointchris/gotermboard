@@ -127,7 +127,7 @@ func hiddenModels(tabs []Tab, p painter, ctx context.Context, cancel context.Can
 	models := make([]*Model, 0, len(tabs))
 	for _, tab := range tabs {
 		model := newModel(tab.Board, p, ctx, cancel)
-		model.hidden, model.purpose = true, tab.Purpose
+		model.hidden, model.purpose, model.tabName = true, tab.Purpose, tab.Name
 		models = append(models, model)
 	}
 	return models

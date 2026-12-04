@@ -176,7 +176,8 @@ type Model struct {
 	panelOff bool
 	// memory keeps this tab's display settings under tabName for the next run. It is nil
 	// outside a Tabs that RemembersDisplayIn a file.
-	memory  *rememberedDisplays
+	memory *rememberedDisplays
+	// tabName is the tab's name, which heads the header, and empty outside Tabs.
 	tabName string
 	// panelHasText says this frame holds text for the side panel. It is the frame's answer
 	// rather than the cursor's line's, so the table never jumps as the cursor moves.
@@ -464,7 +465,7 @@ func (m *Model) heights() screenHeights { return m.heightsOver(len(m.footer())) 
 
 // heightsOver is heights over a footer of this many lines, for a draw that has built its footer.
 func (m *Model) heightsOver(footer int) screenHeights {
-	h := screenHeights{strip: len(m.frame.Strip), footer: footer}
+	h := screenHeights{strip: len(m.header()) + len(m.frame.Strip), footer: footer}
 	h.charts = min(len(m.charts), max(0, m.height-h.strip-h.footer-1))
 	h.body = max(1, m.height-h.strip-h.charts-h.footer)
 	return h
@@ -1024,7 +1025,7 @@ func (m *Model) clicked(x, y int) tea.Cmd {
 func (m *Model) clickedHint(x int) tea.Cmd {
 	type hint struct{ words, key string }
 	var hints []hint
-	hinted := m.actions()
+	hinted := m.footerActions()
 	if prefix := m.pendingPrefix; prefix != nil {
 		hints = append(hints, hint{words: prefix.Keys[0] + "…"})
 		hinted = applyingTo(m, prefix.secondKeys)
@@ -1796,7 +1797,7 @@ func (m *Model) footer() []string {
 		lines = append(lines, ansi.Truncate(m.painter.cell(C(spinner[m.spinAt], Yellow))+" "+terminalcontrol.Strip(work), m.width, "…"))
 	}
 	if m.mode() == askingMode {
-		asked, keys := m.questionLines(m.height - len(m.frame.Strip) - len(lines) - 2)
+		asked, keys := m.questionLines(m.height - len(m.header()) - len(m.frame.Strip) - len(lines) - 2)
 		return append(append(lines, asked...), ansi.Truncate(keys, m.width, "…"))
 	}
 	switch {
@@ -1810,7 +1811,7 @@ func (m *Model) footer() []string {
 	if locked := m.lockLine(); locked != "" {
 		lines = append(lines, ansi.Truncate(m.painter.cell(C(LockGlyph, LockCode))+" "+terminalcontrol.Strip(locked), m.width, "…"))
 	}
-	hints := FooterHintsFor(m, m.actions())
+	hints := FooterHintsFor(m, m.footerActions())
 	if prefix := m.pendingPrefix; prefix != nil {
 		hints = append([]string{prefix.Keys[0] + "…"}, FooterHintsFor(m, applyingTo(m, prefix.secondKeys))...)
 	}
@@ -1839,8 +1840,9 @@ func (m *Model) inside() string {
 	}
 	m.stripOnly = false
 	charts := m.charts[:m.heightsOver(m.footerDrawn).charts]
-	out := make([]string, 0, len(m.frame.Strip)+len(charts)+len(m.underStrip))
-	for _, line := range slices.Concat(m.stripSayingFolds(), charts) {
+	header := m.header()
+	out := make([]string, 0, len(header)+len(m.frame.Strip)+len(charts)+len(m.underStrip))
+	for _, line := range slices.Concat(header, m.stripSayingFolds(), charts) {
 		out = append(out, ansi.Truncate(m.painter.line(line), m.width, "…"))
 	}
 	m.underStripAt = len(out)

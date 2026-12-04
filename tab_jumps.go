@@ -168,8 +168,15 @@ func (t *Tabs) jumpActions() []Action {
 	}
 	return []Action{{
 		Keys: []string{JumpKey}, Label: "go to what the row names, in another tab or program; esc comes back", Footer: "t go to",
-		Leads:   true,
-		Count:   func(m *Model) int { return len(t.jumpTargets(m)) },
+		Goes:  true,
+		Count: func(m *Model) int { return len(t.jumpTargets(m)) },
+		Toward: func(m *Model) string {
+			targets := t.jumpTargets(m)
+			if len(targets) == 1 {
+				return JumpKey + " " + targets[0].where(t) + ": " + refText(m, targets[0].ref)
+			}
+			return fmt.Sprintf("%s one of %d places", JumpKey, len(targets))
+		},
 		Run:     t.pickJump,
 		Applies: func(m *Model) bool { return len(t.jumpTargets(m)) > 0 },
 	}}
@@ -232,9 +239,16 @@ func (t *Tabs) pageActions() []Action {
 	}
 	return []Action{{
 		Keys: []string{PageKey}, Label: "open everything known about what the row names, in " + t.names[t.page] + "; esc comes back",
-		Footer:  PageKey + " " + t.names[t.page],
-		Leads:   true,
-		Count:   func(m *Model) int { return len(t.pageRefs(m)) },
+		Footer: PageKey + " " + t.names[t.page],
+		Goes:   true,
+		Count:  func(m *Model) int { return len(t.pageRefs(m)) },
+		Toward: func(m *Model) string {
+			var named []string
+			for _, ref := range t.pageRefs(m) {
+				named = append(named, refText(m, ref))
+			}
+			return PageKey + " " + t.names[t.page] + ": " + strings.Join(named, ", ")
+		},
 		Run:     t.pickPage,
 		Applies: func(m *Model) bool { return len(t.pageRefs(m)) > 0 },
 	}}
@@ -294,6 +308,16 @@ func refLabels(m *Model, refs []EntityRef) []Line {
 	return labels
 }
 
+// refText is ref's kind, then the board's name for it, or its id where the board knows none.
+func refText(m *Model, ref EntityRef) string {
+	if labeler, ok := m.board.(EntityLabeler); ok {
+		if label := labeler.EntityLabel(ref); label != "" {
+			return ref.Kind + " " + label
+		}
+	}
+	return ref.Kind + " " + ref.ID
+}
+
 // refLabel is ref's kind, then the board's name for it with its id dim after, or its id alone.
 func refLabel(m *Model, ref EntityRef) Line {
 	if labeler, ok := m.board.(EntityLabeler); ok {
@@ -309,6 +333,8 @@ func refLabel(m *Model, ref EntityRef) Line {
 func (t *Tabs) backActions() []Action {
 	return []Action{{
 		Keys: []string{"esc"}, Label: "go back to the tab the jump left, on the row it left", Footer: "esc back",
+		Goes:    true,
+		Toward:  func(*Model) string { return "esc back to " + t.names[t.back[len(t.back)-1].tab] },
 		Run:     func(*Model) tea.Cmd { return t.goBack() },
 		Applies: func(*Model) bool { return len(t.back) > 0 },
 	}}

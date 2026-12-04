@@ -516,6 +516,13 @@ func anyPanelText(groups []Group) bool {
 
 // Frame is one screen of a view, before it is laid out to a size.
 type Frame struct {
+	// Where is the path down to what the screen shows, after the tab's name, such as a customer's
+	// name, then "orders". A Model draws it bold as the header's first line, so a person always
+	// knows which screen they are on.
+	Where []string
+	// About says in a sentence what the screen shows, on the header's second line. Empty uses the
+	// tab's Purpose.
+	About string
 	Strip []Line
 	// Charts is drawn under the strip at the screen's width, for what has to be laid out at the
 	// width it gets, as a chart is. It is handed the screen's height too, so a board can keep it to

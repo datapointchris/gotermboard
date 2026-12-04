@@ -164,9 +164,9 @@ func TestAProgramOutsideSaysWhyItCannotOpenAThingAndOpensTheRest(t *testing.T) {
 	}
 }
 
-func TestTheFooterLeadsWithTAndHowManyPlacesTheRowGoes(t *testing.T) {
+func TestTheHeaderNamesTheTabAndWhereTGoesAndTheFooterLeavesTOut(t *testing.T) {
 	tabs, err := NewTabs([]Tab{
-		{Name: "one", Board: &thingsBoard{ids: []string{"1"}}}, {Name: "two", Board: &thingsBoard{}}, {Name: "three", Board: &thingsBoard{}},
+		{Name: "one", Board: &thingsBoard{ids: []string{"1"}}, Purpose: "Every thing there is."}, {Name: "two", Board: &thingsBoard{}}, {Name: "three", Board: &thingsBoard{}},
 	}, gotermstyle.NewPalette(false), "")
 	if err != nil {
 		t.Fatal(err)
@@ -174,9 +174,15 @@ func TestTheFooterLeadsWithTAndHowManyPlacesTheRowGoes(t *testing.T) {
 	tabs.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	tabs.active().reveal(time.Now())
 	press(tabs, downKey)
-	lines := strings.Split(tabs.View().Content, "\n")
-	if footer := lines[len(lines)-1]; !strings.HasPrefix(strings.TrimSpace(footer), "t go to (2)") {
-		t.Errorf("the footer should open on t and the two tabs showing thing 1: %q", footer)
+	screen := tabs.View().Content
+	for _, want := range []string{" ONE ", "Every thing there is.", "go  t one of 2 places"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the header should hold %q:\n%s", want, screen)
+		}
+	}
+	lines := strings.Split(screen, "\n")
+	if footer := lines[len(lines)-1]; strings.Contains(footer, "t go to") {
+		t.Errorf("the footer should leave t to the header: %q", footer)
 	}
 }
 
