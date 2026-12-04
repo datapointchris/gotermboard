@@ -3,6 +3,7 @@ package markdown
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -73,6 +74,21 @@ func rowEnd(text string, room int) int {
 	return max(ansi.StringWidth(row), 1)
 }
 
+// knownLexers holds lexerOf's answer for each language asked, nil where chroma knows none.
+// chroma's Get falls back to matching every lexer's file patterns for a name it does not
+// register, and a table of many open documents asked that again on every key.
+var knownLexers sync.Map
+
+func lexerOf(language string) chroma.Lexer {
+	if known, ok := knownLexers.Load(language); ok {
+		lexer, _ := known.(chroma.Lexer)
+		return lexer
+	}
+	lexer := lexers.Get(language)
+	knownLexers.Store(language, lexer)
+	return lexer
+}
+
 // highlighted is source by line, colored where its language is one chroma knows.
 func highlighted(language, source string) []gotermboard.Line {
 	plain := func() []gotermboard.Line {
@@ -82,8 +98,11 @@ func highlighted(language, source string) []gotermboard.Line {
 		}
 		return lines
 	}
-	lexer := lexers.Get(language)
-	if language == "" || language == "text" || lexer == nil {
+	if language == "" || language == "text" {
+		return plain()
+	}
+	lexer := lexerOf(language)
+	if lexer == nil {
 		return plain()
 	}
 	tokens, err := chroma.Coalesce(lexer).Tokenise(nil, source)

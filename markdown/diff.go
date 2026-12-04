@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/charmbracelet/x/ansi"
@@ -34,10 +35,24 @@ func DiffFence(language, diff string) string {
 	return Fence(diffLanguage+" "+language, diff)
 }
 
+// languages holds LanguageOf's answer for each file name asked. chroma matches a name against
+// every lexer's patterns, so a table of a few hundred edits spent seconds asking again.
+var languages sync.Map
+
 // LanguageOf is the language a fence names for the file at path, from its name, or "" where
 // no lexer knows the name.
 func LanguageOf(path string) string {
-	lexer := lexers.Match(filepath.Base(path))
+	name := filepath.Base(path)
+	if known, ok := languages.Load(name); ok {
+		return known.(string)
+	}
+	language := matchLanguage(name)
+	languages.Store(name, language)
+	return language
+}
+
+func matchLanguage(name string) string {
+	lexer := lexers.Match(name)
 	if lexer == nil {
 		return ""
 	}
