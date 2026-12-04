@@ -13,10 +13,17 @@ import (
 // continuedMark opens a row carrying on the code line above it.
 const continuedMark = "↪ "
 
-// code draws a fence in a box labeled with its language. A fence naming a language wraps a
-// line wider than the box, so all of its code can be read. Any other fence cuts that line,
-// so a diagram or a table of output stays lined up, unless the renderer wraps every fence.
-func (l *layout) code(language, source string, first, rest gotermboard.Line, width int) {
+// code draws a fence in a box labeled with its language, the first word of its info. A fence
+// naming a language wraps a line wider than the box, so all of its code can be read. Any other
+// fence cuts that line, so a diagram or a table of output stays lined up, unless the renderer
+// wraps every fence. A diff fence whose info names the changed lines' language draws as diff
+// does.
+func (l *layout) code(info, source string, first, rest gotermboard.Line, width int) {
+	language, changed, _ := strings.Cut(strings.TrimSpace(info), " ")
+	if language == diffLanguage && changed != "" {
+		l.diff(strings.TrimSpace(changed), source, first, rest, width)
+		return
+	}
 	label := "╭─"
 	isCode := language != "" && language != "text"
 	if isCode {

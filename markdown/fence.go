@@ -10,7 +10,8 @@ import (
 // a run of backticks longer than any in the code, and three at the least. The code loses its
 // terminal controls before the count, as the renderer strips them before it parses, so no control
 // between two runs of backticks joins them into a closing fence once it is drawn. info names the
-// block's language or kind, and the caller gives one with no backtick, space or line break.
+// block's language or kind, then any words after a space, as DiffFence's does, and the caller
+// gives one with no backtick or line break.
 func Fence(info, code string) string {
 	code = strings.TrimRight(terminalcontrol.Strip(code), "\n")
 	longest, run := 0, 0

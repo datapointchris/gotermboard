@@ -42,7 +42,12 @@ type Cell struct {
 	// Role is the TUI theme role the cell draws in, such as syntax.keyword, with Code's
 	// attributes over it. A board, its tabs and a Reader resolve it in their live theme wherever
 	// they draw the cell, so a reload recolors it. Line.Paint resolves it in the built-in theme.
-	Role  string
+	Role string
+	// Tint is a TUI theme role whose color the cell's background takes, as a diff's added line
+	// sits on a green band. Where the role sets no background, its color is faded into the
+	// panel's background, so text in any role still reads over it. It resolves at draw time, as
+	// Role does.
+	Tint  string
 	Ticks bool
 	// Section says this cell starts the words of a heading, where a Reader's [ and ] land, and
 	// how deep the heading sits: 1 is outermost, and 0 is no heading. A heading closes every
@@ -161,10 +166,35 @@ func (c Cell) withText(text string) Cell {
 // code is what the cell draws in: its Role in theme, then its Code. The role's code leads,
 // because it opens with a reset that would undo an attribute set before it.
 func (c Cell) code(theme *tuitheme.Theme) string {
-	if c.Role == "" {
-		return c.Code
+	code := c.Code
+	if c.Tint != "" {
+		code = tintCode(theme, c.Tint) + code
 	}
-	return theme.Code(c.Role) + c.Code
+	if c.Role == "" {
+		return code
+	}
+	return theme.Code(c.Role) + code
+}
+
+// tintShare is how much of a tint role's color a faded tint holds, in percent, the rest being the
+// panel's background.
+const tintShare = 25
+
+// tintCode is role's color as a background only: the role's own background where the theme sets
+// one, else its color faded into the panel's background. A color held as an ANSI slot has no
+// value to fade, and its own background would drown the text, so it tints nothing.
+func tintCode(theme *tuitheme.Theme, role string) string {
+	style := theme.Style(role)
+	if code := style.Bg.BackgroundCode(); code != "" {
+		return code
+	}
+	r, g, b, ok := style.Fg.RGB()
+	if !ok {
+		return ""
+	}
+	baseR, baseG, baseB, _ := theme.Style("ui.panel").Bg.RGB()
+	fade := func(color, base uint8) int { return (int(color)*tintShare + int(base)*(100-tintShare)) / 100 }
+	return "\033[48;2;" + strconv.Itoa(fade(r, baseR)) + ";" + strconv.Itoa(fade(g, baseG)) + ";" + strconv.Itoa(fade(b, baseB)) + "m"
 }
 
 // emboldened is a color in bold. The color leads, because each code opens with a reset

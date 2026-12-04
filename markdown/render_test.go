@@ -118,6 +118,26 @@ func TestAThemeFilesSyntaxColorReachesACodeToken(t *testing.T) {
 	}
 }
 
+func TestADiffOfGoDrawsItsKeywordsOnTheAddedLinesTint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "current.json")
+	theme := `{"syntax": {"keyword": "#ff0000", "diff.plus": "#64c864"}, "ui": {"panel": {"bg": "#000000"}}}`
+	if err := os.WriteFile(path, []byte(theme), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(tuitheme.PathEnv, path)
+	renderer := New(nil)
+	reader := gotermboard.NewReader("", func(width int) []gotermboard.Line {
+		return renderer.Lines(DiffFence(LanguageOf("main.go"), " package main\n-var x = 1\n+func main() {}\n"), width)
+	}, gotermstyle.NewPalette(true))
+	out := reader.Once(40)
+	if !strings.Contains(out, "╭─ go diff") {
+		t.Errorf("the box should name the changed lines' language: %q", out)
+	}
+	if !strings.Contains(out, "\033[0;38;2;255;0;0m\033[48;2;25;50;25mfunc") {
+		t.Errorf("func should draw as a keyword on plus faded a quarter into the panel: %q", out)
+	}
+}
+
 func TestARendererThatWrapsEveryFenceKeepsAllOfADiagram(t *testing.T) {
 	renderer := New(nil)
 	renderer.WrapEveryFence = true

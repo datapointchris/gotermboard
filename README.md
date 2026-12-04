@@ -216,6 +216,10 @@ file that will not load at start leaves those 16 too, and the footer says why.
   or reversed without a file, so a match inside a code span still stands out.
 - **A cell draws in the role its `Role` names, with its `Code` laid over that as attributes**,
   wherever a board, its tabs or a reader draws it. A marked row's first cell draws in
+- **A cell's `Tint` names a role whose color becomes the cell's background**, as a diff's
+  added row sits on green. Where the role sets no background, its color is faded a quarter of
+  the way from `ui.panel`'s background. When a theme holds the role as an ANSI slot, the cell
+  takes no tint, because that slot's full background would drown the text.
   `MarkCode` instead. The `markdown` package names one for every cell, and its code takes the
   nvim-treesitter capture closest to each token, under `syntax`, so a theme file made from an
   editor's colors reaches it. A name the file lacks falls back to the wider one, so
@@ -356,6 +360,14 @@ words afterward tests `Cell.Plain`, because a cell colored by its role carries n
 ## What holds the text stays at the top while it scrolls
 
 Reading down an open row's text keeps the row and the groups above it on the band at the top of
+`markdown.DiffFence("go", diff)` writes a `diff` fence with the language as its info's second
+word. The renderer then draws its lines as Go, as `delta` does. The renderer highlights the old
+text as one source and the new text as another. So when a string spans lines, it still colors
+right. Each added line leads with its sign in `syntax.diff.plus`, and its row sits on that role's
+tint across the box. A removed line does the same in `syntax.diff.minus`.
+`markdown.LanguageOf(path)` names the language for a file's name. Any other markdown reader sees a
+plain `diff` fence.
+
 the table, as VS Code's sticky scroll and nvim-treesitter-context do. The band shows the first line
 of each node holding the first line it leaves showing, so the cursor's row carries its pointer there.
 A node joins once its own line has scrolled off, and a sibling arriving under the band takes its

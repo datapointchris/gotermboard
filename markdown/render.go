@@ -136,7 +136,7 @@ func (l *layout) block(node ast.Node, first, rest gotermboard.Line, width int, b
 		base.role, base.italic = "markdown.quote", true
 		l.blocks(v, slices.Concat(first, gotermboard.Line{bar}), slices.Concat(rest, gotermboard.Line{bar}), width-2, base)
 	case *ast.FencedCodeBlock:
-		l.code(string(v.Language(l.source)), l.linesOf(v), first, rest, width)
+		l.code(fenceInfo(v, l.source), l.linesOf(v), first, rest, width)
 	case *ast.CodeBlock:
 		l.code("", l.linesOf(v), first, rest, width)
 	case *east.Table:
