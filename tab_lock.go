@@ -132,7 +132,7 @@ func (t *Tabs) pickLock(m *Model) tea.Cmd {
 		return t.lockTo(nil)
 	}
 	refs := m.CursorEntities()
-	return askByNumber(m, "lock to", "locked nothing", refLabels(refs), func(n int) tea.Cmd {
+	return askByNumber(m, "lock to", "locked nothing", refLabels(m, refs), func(n int) tea.Cmd {
 		return t.lockTo(&refs[n])
 	})
 }

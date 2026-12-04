@@ -185,6 +185,10 @@ type Model struct {
 	// filterLine is the filter as it is typed.
 	filterLine typedLine
 	overlay    bool
+	// purpose is the tab's Purpose, which the ? overlay opens on.
+	purpose string
+	// reach says where t and i go from the frame's rows, which Tabs answers, and nil outside Tabs.
+	reach func(*Model) []string
 	// pendingPrefix is the prefix key pressed last, such as z, while the table waits for the
 	// second key that picks one of its rows.
 	pendingPrefix *Action
@@ -1025,9 +1029,9 @@ func (m *Model) clickedHint(x int) tea.Cmd {
 		hints = append(hints, hint{words: prefix.Keys[0] + "…"})
 		hinted = applyingTo(m, prefix.secondKeys)
 	}
-	for _, action := range hinted {
+	for _, action := range footerOrder(hinted) {
 		if action.Footer != "" {
-			hints = append(hints, hint{action.Footer, action.Keys[0]})
+			hints = append(hints, hint{footerWords(m, action), action.Keys[0]})
 		}
 	}
 	left := 0
@@ -1806,9 +1810,9 @@ func (m *Model) footer() []string {
 	if locked := m.lockLine(); locked != "" {
 		lines = append(lines, ansi.Truncate(m.painter.cell(C(LockGlyph, LockCode))+" "+terminalcontrol.Strip(locked), m.width, "…"))
 	}
-	hints := FooterHints(m.actions())
+	hints := FooterHintsFor(m, m.actions())
 	if prefix := m.pendingPrefix; prefix != nil {
-		hints = append([]string{prefix.Keys[0] + "…"}, FooterHints(applyingTo(m, prefix.secondKeys))...)
+		hints = append([]string{prefix.Keys[0] + "…"}, FooterHintsFor(m, applyingTo(m, prefix.secondKeys))...)
 	}
 	return append(lines, ansi.Truncate(strings.Join(hints, "  "), m.width, "…"))
 }
@@ -1989,7 +1993,19 @@ func (m *Model) panelTextOf(n node, document []Line, width, most int) []string {
 }
 
 func (m *Model) keysOverlay(height int) []string {
-	lines := []string{m.painter.bold("Keys, any key closes this")}
+	var lines []string
+	if m.purpose != "" {
+		for _, line := range wrappedLines(terminalcontrol.Strip(m.purpose), m.width) {
+			lines = append(lines, m.painter.bold(line))
+		}
+	}
+	if m.reach != nil {
+		lines = append(lines, m.reach(m)...)
+	}
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
+	lines = append(lines, m.painter.bold("Keys, any key closes this"))
 	for _, action := range m.actions() {
 		lines = append(lines, keyLines(action, m.width)...)
 		for _, second := range applyingTo(m, action.secondKeys) {

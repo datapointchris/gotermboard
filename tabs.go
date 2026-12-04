@@ -17,6 +17,9 @@ import (
 type Tab struct {
 	Name  string
 	Board Board
+	// Purpose says in a sentence what the tab answers. The ? overlay opens on it, above where t
+	// and i go from the tab's rows. Empty draws neither.
+	Purpose string
 }
 
 // Tabs is the Bubble Tea program of one Model per tab, the Elm Architecture's
@@ -98,6 +101,7 @@ func NewTabs(tabs []Tab, pal gotermstyle.Palette, open string) (*Tabs, error) {
 func (t *Tabs) hostActions() {
 	for _, model := range t.models {
 		model.ahead, model.hosted = t.backActions(), t.besideTable()
+		model.reach = t.reachLines
 	}
 }
 
@@ -123,7 +127,7 @@ func hiddenModels(tabs []Tab, p painter, ctx context.Context, cancel context.Can
 	models := make([]*Model, 0, len(tabs))
 	for _, tab := range tabs {
 		model := newModel(tab.Board, p, ctx, cancel)
-		model.hidden = true
+		model.hidden, model.purpose = true, tab.Purpose
 		models = append(models, model)
 	}
 	return models

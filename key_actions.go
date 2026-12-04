@@ -2,6 +2,7 @@ package gotermboard
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -20,7 +21,13 @@ type KeyAction[H any] struct {
 	Label   string
 	// Footer is the footer's words for the key, or empty to leave it to the ? overlay.
 	Footer string
-	Run    func(H) tea.Cmd
+	// Leads puts the key's words ahead of every other key's in the footer, as a key that leaves
+	// the screen for another place does, while the key's precedence stays where its layer has it.
+	Leads bool
+	// Count says what the key would act on now. Where it says more than one, the footer gives
+	// the number after the key's words, as "t go to (3)". Nil counts nothing.
+	Count func(H) int
+	Run   func(H) tea.Cmd
 	// Applies says whether the screen can use the key now. Nil means always.
 	Applies func(H) bool
 	// secondKeys makes the row a prefix key, as vim's z is: its Run leaves the screen waiting, and
@@ -117,9 +124,9 @@ func universalActions[H Host](openLabel, keysLabel string) []KeyAction[H] {
 	toggles := func(h H) bool { return h.Toggles() }
 	onOpenText := func(h H) bool { return h.OnOpenText() }
 	return []KeyAction[H]{
-		{Keys: []string{"j", "down"}, Section: SectionMoving, Label: "move down", Footer: "j/k move", Run: moved(1)},
+		{Keys: []string{"j", "down"}, Section: SectionMoving, Label: "move down", Run: moved(1)},
 		{Keys: []string{"k", "up"}, Section: SectionMoving, Label: "move up", Run: moved(-1)},
-		{Keys: []string{"]"}, Section: SectionMoving, Label: "jump to the next group", Footer: "[/] jump", Run: jumped(1), Applies: hasGroups},
+		{Keys: []string{"]"}, Section: SectionMoving, Label: "jump to the next group", Run: jumped(1), Applies: hasGroups},
 		{Keys: []string{"["}, Section: SectionMoving, Label: "jump to the previous group", Run: jumped(-1), Applies: hasGroups},
 		{Keys: []string{"g", "home"}, Section: SectionMoving, Label: "go to the top", Run: moved(-pastEitherEnd)},
 		{Keys: []string{"G", "end"}, Section: SectionMoving, Label: "go to the bottom", Run: moved(pastEitherEnd)},
@@ -127,17 +134,17 @@ func universalActions[H Host](openLabel, keysLabel string) []KeyAction[H] {
 		{Keys: []string{"ctrl+u", "pgup"}, Section: SectionMoving, Label: "half a screen up the open text, or up the rows", Run: halfScreen(-1)},
 		{
 			Keys: []string{"enter"}, Section: SectionOpening, Label: openLabel,
-			Footer: "enter open", Run: func(h H) tea.Cmd { return h.Open() }, Applies: toggles,
+			Run: func(h H) tea.Cmd { return h.Open() }, Applies: toggles,
 		},
 		{
 			Keys: []string{"space"}, Section: SectionOpening, Label: "fold a group, or open or close a row's text in place",
-			Footer: "space fold", Run: func(h H) tea.Cmd { return h.ToggleInPlace() }, Applies: toggles,
+			Run: func(h H) tea.Cmd { return h.ToggleInPlace() }, Applies: toggles,
 		},
-		{Keys: []string{"?"}, Section: SectionEverywhere, Label: keysLabel, Footer: "? keys", Run: func(h H) tea.Cmd {
+		{Keys: []string{"?"}, Section: SectionEverywhere, Label: keysLabel, Run: func(h H) tea.Cmd {
 			h.ShowKeys()
 			return nil
 		}},
-		{Keys: []string{"q", "ctrl+c"}, Section: SectionEverywhere, Label: "quit", Footer: "q quit", Run: func(h H) tea.Cmd { return h.Quit() }},
+		{Keys: []string{"q", "ctrl+c"}, Section: SectionEverywhere, Label: "quit", Run: func(h H) tea.Cmd { return h.Quit() }},
 		{Keys: []string{"J"}, Section: SectionMoving, Label: "scroll the open text down a line", Footer: "J/K scroll", Run: scrolled(1), Applies: onOpenText},
 		{Keys: []string{"K"}, Section: SectionMoving, Label: "scroll the open text up a line", Run: scrolled(-1), Applies: onOpenText},
 	}
@@ -167,16 +174,44 @@ func RunKey[H any](host H, actions []KeyAction[H], key string) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// FooterHints is the footer's words for actions in their order, leaving out each row that
-// leaves its key to the ? overlay.
+// FooterHints is the footer's words for actions, each row that Leads first, leaving out each row
+// that leaves its key to the ? overlay.
 func FooterHints[H any](actions []KeyAction[H]) []string {
 	var hints []string
-	for _, action := range actions {
+	for _, action := range footerOrder(actions) {
 		if action.Footer != "" {
 			hints = append(hints, action.Footer)
 		}
 	}
 	return hints
+}
+
+// FooterHintsFor is FooterHints on host, each key's words followed by its Count where that is
+// more than one.
+func FooterHintsFor[H any](host H, actions []KeyAction[H]) []string {
+	var hints []string
+	for _, action := range footerOrder(actions) {
+		if action.Footer != "" {
+			hints = append(hints, footerWords(host, action))
+		}
+	}
+	return hints
+}
+
+// footerOrder is actions as the footer lists them: each that Leads, then the rest, each set in
+// the order it came.
+func footerOrder[H any](actions []KeyAction[H]) []KeyAction[H] {
+	leading := slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return !action.Leads })
+	return append(leading, slices.DeleteFunc(slices.Clone(actions), func(action KeyAction[H]) bool { return action.Leads })...)
+}
+
+func footerWords[H any](host H, action KeyAction[H]) string {
+	if action.Count != nil {
+		if n := action.Count(host); n > 1 {
+			return action.Footer + " (" + strconv.Itoa(n) + ")"
+		}
+	}
+	return action.Footer
 }
 
 // KeySection is one section of a ? overlay: its heading and its rows.

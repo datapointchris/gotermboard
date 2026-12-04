@@ -108,6 +108,14 @@ The package gives no kind a meaning. A board implementing `EntityBoard` names th
 shows, so `t` on a row naming one goes to that tab, pushing the tab it left. Where what a row
 names goes to more than one place, `t` lists them by number and goes to the one typed.
 
+- **`t` and `i` lead the footer, each with how many places it would go where there are several**,
+  as `t go to (3)`. They leave the screen, so a narrow footer never cuts them first.
+- **`EntityLabeler` lets a board name each thing in the numbered list**, such as a session by
+  its title, with the id dim after it. Without it, the list reads the kind and the id.
+- **A tab's `Purpose` opens its `?` overlay.** It is one sentence saying what the tab answers.
+  Under it, the overlay names each place that `t` reaches, with the kinds it shows. Then it names
+  the kinds that `i` opens the entity page on. Both come from the kinds that the frame's rows name.
+
 - **`ShowEntity` hears the entity first, and says whether the board now shows it whole.** A
   board that follows one thing changes what it reads and answers true. Otherwise the cursor goes
   to the first group or row naming the entity, opening the groups that hold it. Where none names
@@ -208,6 +216,10 @@ file that will not load at start leaves those 16 too, and the footer says why.
   its indent, its cells and the gaps between columns. Each cell keeps its own foreground, so a
   state's color still reads on it. Without a file the row is bold, with `▌` in the pointer's
   column. No column moves either way.
+- **A cell's `Tint` names a role whose color becomes the cell's background**, as a diff's
+  added row sits on green. Where the role sets no background, its color is faded a quarter of
+  the way from `ui.panel`'s background. When a theme holds the role as an ANSI slot, the cell
+  takes no tint, because that slot's full background would drown the text.
 - **The tab line marks the current tab by color and weight rather than a box**, as a tmux
   status line marks its window. The current tab is bold in `ui.warning` and the rest are in
   `ui.muted`, so the tab line reads like a tmux bar drawn from the same theme. Each name is
@@ -216,10 +228,6 @@ file that will not load at start leaves those 16 too, and the footer says why.
   or reversed without a file, so a match inside a code span still stands out.
 - **A cell draws in the role its `Role` names, with its `Code` laid over that as attributes**,
   wherever a board, its tabs or a reader draws it. A marked row's first cell draws in
-- **A cell's `Tint` names a role whose color becomes the cell's background**, as a diff's
-  added row sits on green. Where the role sets no background, its color is faded a quarter of
-  the way from `ui.panel`'s background. When a theme holds the role as an ANSI slot, the cell
-  takes no tint, because that slot's full background would drown the text.
   `MarkCode` instead. The `markdown` package names one for every cell, and its code takes the
   nvim-treesitter capture closest to each token, under `syntax`, so a theme file made from an
   editor's colors reaches it. A name the file lacks falls back to the wider one, so
@@ -352,14 +360,6 @@ A fence naming a language wraps a line wider than its box, marking each continue
 table of output stays lined up. `WrapEveryFence` on the renderer wraps those too, for a text whose
 every word has to reach the reader.
 
-Its argument colors what a caller recognizes in prose, such as a number that names a record. It
-is handed each run's text and attributes. A cell it returns in those attributes takes the run's
-role, and a cell it colors keeps the color it was given. A caller tinting a document's uncolored
-words afterward tests `Cell.Plain`, because a cell colored by its role carries no `Code`.
-
-## What holds the text stays at the top while it scrolls
-
-Reading down an open row's text keeps the row and the groups above it on the band at the top of
 `markdown.DiffFence("go", diff)` writes a `diff` fence with the language as its info's second
 word. The renderer then draws its lines as Go, as `delta` does. The renderer highlights the old
 text as one source and the new text as another. So when a string spans lines, it still colors
@@ -368,6 +368,14 @@ tint across the box. A removed line does the same in `syntax.diff.minus`.
 `markdown.LanguageOf(path)` names the language for a file's name. Any other markdown reader sees a
 plain `diff` fence.
 
+Its argument colors what a caller recognizes in prose, such as a number that names a record. It
+is handed each run's text and attributes. A cell it returns in those attributes takes the run's
+role, and a cell it colors keeps the color it was given. A caller tinting a document's uncolored
+words afterward tests `Cell.Plain`, because a cell colored by its role carries no `Code`.
+
+## What holds the text stays at the top while it scrolls
+
+Reading down an open row's text keeps the row and the groups above it on the band at the top of
 the table, as VS Code's sticky scroll and nvim-treesitter-context do. The band shows the first line
 of each node holding the first line it leaves showing, so the cursor's row carries its pointer there.
 A node joins once its own line has scrolled off, and a sibling arriving under the band takes its
@@ -389,8 +397,8 @@ stays on screen with the column titles while the table scrolls, which suits a ro
 
 The board decides the mark from what a node holds. A row draws `▸` or `▾` where it holds `Detail`
 or a `Document`, and a group where it holds a row or a group the table draws. Anywhere else `enter`
-and `space` change nothing, so no mark promises otherwise and the footer and `?` leave both keys out
-on that line. A filter holds every group open, so a group draws no mark while one is typed.
+and `space` change nothing, so no mark promises otherwise and `?` leaves both keys out on that
+line. A filter holds every group open, so a group draws no mark while one is typed.
 
 A row's chevron sits one cell in from its parent's, and a blank cell follows it before `Symbol` or
 the first cell, as one follows a group's. Some fonts draw `▸` and `▾` two cells wide, Iosevka's
@@ -725,7 +733,12 @@ is the rows for moving, opening a row, the `?` overlay and quitting, each bound 
 answers how to move, scroll, jump, open a row, show the keys and quit.
 `ActionsNow(host, own, UniversalActions[H]())` is every row that applies now, with each of the
 host's keys hiding the universal one while it applies. `RunKey` runs a pressed key from those
-rows, and `FooterHints` is their footer's words in order. `BySection` puts them under their
+rows, and `FooterHints` is their footer's words in order. The universal rows carry no footer
+words, apart from `J/K scroll` over open text, because every board binds them and `?` lists them.
+`Leads` puts a row's words ahead of every other's, while its key keeps its layer's precedence.
+`Count` gives a number after the words where it counts more than one. `FooterHintsFor(host,
+rows)` is the footer's words with those counts, and a `Model` draws its footer through it.
+`BySection` puts them under their
 `Section`, each where its first row stands, for an overlay that heads them. A `Model`'s overlay
 lists its rows in one run.
 

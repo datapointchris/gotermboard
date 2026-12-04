@@ -164,6 +164,22 @@ func TestAProgramOutsideSaysWhyItCannotOpenAThingAndOpensTheRest(t *testing.T) {
 	}
 }
 
+func TestTheFooterLeadsWithTAndHowManyPlacesTheRowGoes(t *testing.T) {
+	tabs, err := NewTabs([]Tab{
+		{Name: "one", Board: &thingsBoard{ids: []string{"1"}}}, {Name: "two", Board: &thingsBoard{}}, {Name: "three", Board: &thingsBoard{}},
+	}, gotermstyle.NewPalette(false), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tabs.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+	tabs.active().reveal(time.Now())
+	press(tabs, downKey)
+	lines := strings.Split(tabs.View().Content, "\n")
+	if footer := lines[len(lines)-1]; !strings.HasPrefix(strings.TrimSpace(footer), "t go to (2)") {
+		t.Errorf("the footer should open on t and the two tabs showing thing 1: %q", footer)
+	}
+}
+
 func TestAJumpLandsOnTheRowNamingItsEntityAndEscReturnsToTheRowItLeft(t *testing.T) {
 	one, two := &thingsBoard{ids: []string{"1", "2", "3"}}, &thingsBoard{ids: []string{"3", "2"}}
 	tabs, err := NewTabs([]Tab{{Name: "one", Board: one}, {Name: "two", Board: two}}, gotermstyle.NewPalette(false), "")

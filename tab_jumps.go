@@ -168,6 +168,8 @@ func (t *Tabs) jumpActions() []Action {
 	}
 	return []Action{{
 		Keys: []string{JumpKey}, Label: "go to what the row names, in another tab or program; esc comes back", Footer: "t go to",
+		Leads:   true,
+		Count:   func(m *Model) int { return len(t.jumpTargets(m)) },
 		Run:     t.pickJump,
 		Applies: func(m *Model) bool { return len(t.jumpTargets(m)) > 0 },
 	}}
@@ -231,6 +233,8 @@ func (t *Tabs) pageActions() []Action {
 	return []Action{{
 		Keys: []string{PageKey}, Label: "open everything known about what the row names, in " + t.names[t.page] + "; esc comes back",
 		Footer:  PageKey + " " + t.names[t.page],
+		Leads:   true,
+		Count:   func(m *Model) int { return len(t.pageRefs(m)) },
 		Run:     t.pickPage,
 		Applies: func(m *Model) bool { return len(t.pageRefs(m)) > 0 },
 	}}
@@ -238,7 +242,7 @@ func (t *Tabs) pageActions() []Action {
 
 func (t *Tabs) pickPage(m *Model) tea.Cmd {
 	refs := t.pageRefs(m)
-	return askByNumber(m, "open", "opened nothing", refLabels(refs), func(n int) tea.Cmd {
+	return askByNumber(m, "open", "opened nothing", refLabels(m, refs), func(n int) tea.Cmd {
 		return t.jump(jumpTarget{ref: refs[n], tab: t.page})
 	})
 }
@@ -273,13 +277,31 @@ func askByNumber(m *Model, ask, nothing string, labels []Line, pick func(int) te
 	return nil
 }
 
-// refLabels is each ref as a numbered choice reads it.
-func refLabels(refs []EntityRef) []Line {
+// EntityLabeler is a Board that names an entity as a person knows it, such as a session by its
+// title, for the numbered choice of where t and i go.
+type EntityLabeler interface {
+	// EntityLabel is ref's name, or "" where the board knows none better than its id.
+	EntityLabel(ref EntityRef) string
+}
+
+// refLabels is each ref as a numbered choice reads it, named by the board that drew the cursor's
+// row.
+func refLabels(m *Model, refs []EntityRef) []Line {
 	labels := make([]Line, 0, len(refs))
 	for _, ref := range refs {
-		labels = append(labels, Line{C(ref.Kind+" "+ref.ID, "")})
+		labels = append(labels, refLabel(m, ref))
 	}
 	return labels
+}
+
+// refLabel is ref's kind, then the board's name for it with its id dim after, or its id alone.
+func refLabel(m *Model, ref EntityRef) Line {
+	if labeler, ok := m.board.(EntityLabeler); ok {
+		if label := labeler.EntityLabel(ref); label != "" && label != ref.ID {
+			return Line{C(ref.Kind+" ", ""), C(label, Bold), Cell{Text: "  " + ref.ID, Role: "ui.muted"}}
+		}
+	}
+	return Line{C(ref.Kind+" "+ref.ID, "")}
 }
 
 // backActions is esc while a jump brought the reader here. It sits ahead of the board's own keys,
@@ -296,7 +318,7 @@ func (t *Tabs) pickJump(m *Model) tea.Cmd {
 	targets := t.jumpTargets(m)
 	labels := make([]Line, 0, len(targets))
 	for _, target := range targets {
-		labels = append(labels, Line{C(target.where(t)+"  ", Cyan), C(target.ref.Kind+" "+target.ref.ID, "")})
+		labels = append(labels, append(Line{C(target.where(t)+"  ", Cyan)}, refLabel(m, target.ref)...))
 	}
 	return askByNumber(m, "go to", "went nowhere", labels, func(n int) tea.Cmd { return t.jump(targets[n]) })
 }
@@ -506,4 +528,75 @@ func entityLine(groups []Group, names func([]EntityRef) bool, holding []string) 
 		}
 	}
 	return "", nil, false
+}
+
+// reachLines says where t and i go from the rows m draws: each tab and program that shows a kind
+// some row names, and each such kind that the entity page opens on. A board names its kinds only
+// on its rows, so the frame is read for them.
+func (t *Tabs) reachLines(m *Model) []string {
+	kinds := namedKinds(m.frame.Groups, nil)
+	if len(kinds) == 0 {
+		return nil
+	}
+	at := slices.Index(t.models, m)
+	var places []string
+	reaches := map[string][]string{}
+	reach := func(place, kind string) {
+		if _, seen := reaches[place]; !seen {
+			places = append(places, place)
+		}
+		if !slices.Contains(reaches[place], kind) {
+			reaches[place] = append(reaches[place], kind)
+		}
+	}
+	var paged []string
+	for _, kind := range kinds {
+		for other, model := range t.models {
+			if board, ok := model.board.(EntityBoard); ok && slices.Contains(board.EntityKinds(), kind) {
+				switch {
+				case t.hasPage && other == t.page:
+					paged = append(paged, kind)
+				case other != at:
+					reach(t.names[other], kind)
+				}
+			}
+		}
+		for i := range t.outside {
+			if t.outside[i].Kind == kind {
+				reach(t.outside[i].Name, kind)
+			}
+		}
+	}
+	var lines []string
+	if len(places) > 0 {
+		parts := make([]string, 0, len(places))
+		for _, place := range places {
+			parts = append(parts, place+" ("+strings.Join(reaches[place], ", ")+")")
+		}
+		lines = append(lines, wrappedLines(JumpKey+" goes to "+strings.Join(parts, " · "), m.width)...)
+	}
+	if len(paged) > 0 {
+		lines = append(lines, wrappedLines(PageKey+" opens "+t.names[t.page]+" on a "+strings.Join(paged, ", "), m.width)...)
+	}
+	return lines
+}
+
+// namedKinds adds to kinds each kind an entity of groups names, their rows' and their groups'
+// included, in the order the frame names them.
+func namedKinds(groups []Group, kinds []string) []string {
+	add := func(refs []EntityRef) {
+		for _, ref := range refs {
+			if !slices.Contains(kinds, ref.Kind) {
+				kinds = append(kinds, ref.Kind)
+			}
+		}
+	}
+	for i := range groups {
+		add(groups[i].Entities)
+		for j := range groups[i].Rows {
+			add(groups[i].Rows[j].Entities)
+		}
+		kinds = namedKinds(groups[i].Groups, kinds)
+	}
+	return kinds
 }
