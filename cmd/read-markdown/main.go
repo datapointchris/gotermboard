@@ -38,7 +38,7 @@ Keys:
   [ ]                 previous, next heading
   / n N               search, next match, previous match
   y                   copy the markdown
-  e                   edit the file in $EDITOR, and draw what you saved
+  e                   edit the file in $VISUAL or $EDITOR, and draw what you saved
   ?                   every key
   q                   quit
 `

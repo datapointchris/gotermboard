@@ -332,7 +332,7 @@ func readerActions() []KeyAction[*Reader] {
 			return nil
 		}, Applies: hasHits},
 		{Keys: []string{"y"}, Label: "copy the text", Footer: "y copy", Run: (*Reader).copyToClipboard},
-		{Keys: []string{"e"}, Label: "edit the file in $EDITOR", Footer: "e edit", Run: (*Reader).edit, Applies: func(r *Reader) bool {
+		{Keys: []string{"e"}, Label: "edit the file in $VISUAL or $EDITOR", Footer: "e edit", Run: (*Reader).edit, Applies: func(r *Reader) bool {
 			return r.EditFile != ""
 		}},
 		{Keys: []string{"?"}, Label: "show these keys", Footer: "? keys", Run: func(r *Reader) tea.Cmd {
