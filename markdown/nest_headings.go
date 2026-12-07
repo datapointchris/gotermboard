@@ -30,39 +30,28 @@ func NestHeadings(source string, depth int) string {
 	if len(headings) == 0 || shift <= 0 {
 		return source
 	}
-	// The walk meets the headings in source order, so one pass copies the source between them.
-	var out strings.Builder
-	out.Grow(len(src) + len(headings)*shift)
-	copied := 0
-	for _, h := range headings {
-		at, end, heading, ok := deepened(src, h, min(h.Level+shift, 6))
-		if !ok || at < copied {
-			continue
-		}
-		out.Write(src[copied:at])
-		out.WriteString(heading)
-		copied = end
+	// Each edit is made from the end back, so the offsets of those before it still hold.
+	for _, h := range slices.Backward(headings) {
+		src = deepened(src, h, min(h.Level+shift, 6))
 	}
-	out.Write(src[copied:])
-	return out.String()
+	return string(src)
 }
 
-// deepened is heading h written at level, and the span of src it replaces. goldmark puts an ATX
-// heading's position on its run of #, which grows, empty heading or not, and a setext heading's on
-// its first word. A setext heading's lines join by a space, as they render, and its underline
-// goes. ok is false where h holds no line to write.
-func deepened(src []byte, h *ast.Heading, level int) (at, end int, heading string, ok bool) {
-	at = h.Pos()
+// deepened writes heading h at level. goldmark puts an ATX heading's position on its run of #,
+// which grows, empty heading or not, and a setext heading's on its first word. A setext heading's
+// lines join by a space, as they render, and its underline goes.
+func deepened(src []byte, h *ast.Heading, level int) []byte {
+	at := h.Pos()
 	hashes := at
 	for hashes < len(src) && src[hashes] == '#' {
 		hashes++
 	}
 	if hashes > at && (hashes == len(src) || strings.ContainsRune(" \t\r\n", rune(src[hashes]))) {
-		return at, hashes, strings.Repeat("#", level), true
+		return slices.Concat(src[:at], []byte(strings.Repeat("#", level)), src[hashes:])
 	}
 	lines := h.Lines()
 	if lines.Len() == 0 {
-		return 0, 0, "", false
+		return src
 	}
 	words := make([]string, 0, lines.Len())
 	for i := range lines.Len() {
@@ -80,5 +69,5 @@ func deepened(src []byte, h *ast.Heading, level int) (at, end int, heading strin
 			underlineEnd = lineEnd + 1 + i
 		}
 	}
-	return at, underlineEnd, strings.Repeat("#", level) + " " + strings.Join(words, " "), true
+	return slices.Concat(src[:at], []byte(strings.Repeat("#", level)+" "+strings.Join(words, " ")), src[underlineEnd:])
 }
