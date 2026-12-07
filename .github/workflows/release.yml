@@ -30,5 +30,6 @@ jobs:
       # Keeps this on 0.x. Without it go-semantic-release forces a major bump on
       # any change while the major is 0.
       allow-initial-development-versions: true
+      goreleaser: true
       # pkg.go.dev only indexes a version once the proxy has fetched it.
       prime-module-proxy: true

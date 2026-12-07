@@ -1,0 +1,24 @@
+version: 2
+
+# read-markdown ships as a binary beside the library's tag, for a box that can
+# download a release asset but cannot reach the Go module proxy.
+builds:
+  - main: ./cmd/read-markdown
+    binary: read-markdown
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - formats: [tar.gz]
+    name_template: "read-markdown_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+changelog:
+  sort: asc
