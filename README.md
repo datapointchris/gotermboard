@@ -389,8 +389,10 @@ word. The renderer then draws its lines as Go, as `delta` does. The renderer hig
 text as one source and the new text as another. So when a string spans lines, it still colors
 right. Each added line leads with its sign in `syntax.diff.plus`, and its row sits on that role's
 tint across the box. A removed line does the same in `syntax.diff.minus`.
-`markdown.LanguageOf(path)` names the language for a file's name. Any other markdown reader sees a
-plain `diff` fence.
+`markdown.LanguageOf(path)` names the language for a file's name. For a template, it names the
+language of the rendered file, so `gateway.yaml.j2` reads as YAML and `config.toml.tmpl` as TOML.
+`markdown.LanguageOfSource(path, source)` also reads a script's shebang where its name has no
+extension. Any other markdown reader sees a plain `diff` fence.
 
 Its argument colors what a caller recognizes in prose, such as a number that names a record. It
 is handed each run's text and attributes. A cell it returns in those attributes takes the run's

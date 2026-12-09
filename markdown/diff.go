@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/yuin/goldmark/ast"
@@ -51,8 +52,59 @@ func LanguageOf(path string) string {
 	return language
 }
 
+// LanguageOfSource is LanguageOf's answer for path, else the language that source's shebang
+// names, as an editor reads a script with no extension.
+func LanguageOfSource(path, source string) string {
+	if language := LanguageOf(path); language != "" {
+		return language
+	}
+	first, _, _ := strings.Cut(source, "\n")
+	program, ok := strings.CutPrefix(first, "#!")
+	if !ok {
+		return ""
+	}
+	words := strings.Fields(program)
+	if len(words) == 0 {
+		return ""
+	}
+	program = filepath.Base(words[0])
+	if program == "env" {
+		program = ""
+		for _, word := range words[1:] {
+			if !strings.HasPrefix(word, "-") && !strings.Contains(word, "=") {
+				program = filepath.Base(word)
+				break
+			}
+		}
+	}
+	if program == "uv" {
+		program = "python"
+	}
+	return aliasOf(lexerOf(program))
+}
+
+// languageOfExtension maps an extension that no chroma lexer claims to the language that an
+// editor reads it as.
+var languageOfExtension = map[string]string{".bats": "bash", ".gitconfig": "ini"}
+
+// templateSuffixes end a template that renders the file the rest of its name names, as
+// gateway.yaml.j2 renders gateway.yaml. chroma reads .tmpl as Cheetah and .tpl as Smarty,
+// while a .tmpl or .tpl file is far more often a Go template.
+var templateSuffixes = []string{".j2", ".jinja", ".jinja2", ".tmpl", ".tpl"}
+
 func matchLanguage(name string) string {
-	lexer := lexers.Match(name)
+	extension := filepath.Ext(name)
+	if slices.Contains(templateSuffixes, extension) {
+		return matchLanguage(strings.TrimSuffix(name, extension))
+	}
+	if lexer := lexers.Match(name); lexer != nil {
+		return aliasOf(lexer)
+	}
+	return languageOfExtension[extension]
+}
+
+// aliasOf names lexer's language as a fence's info does, or is "" for no lexer.
+func aliasOf(lexer chroma.Lexer) string {
 	if lexer == nil {
 		return ""
 	}
