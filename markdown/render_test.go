@@ -103,6 +103,21 @@ func TestCodeWrapsInALanguageItNamesAndAnyOtherFenceStaysPlainAndCut(t *testing.
 	}
 }
 
+// keywordCode is the code tuitheme writes for syntax.keyword in the theme file at path, so a
+// test pins that a keyword reached that role rather than how tuitheme spells its color.
+func keywordCode(t *testing.T, path string) string {
+	t.Helper()
+	theme, err := tuitheme.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := theme.Code("syntax.keyword")
+	if code == "" {
+		t.Fatalf("the theme file at %s sets no syntax.keyword", path)
+	}
+	return code
+}
+
 func TestAThemeFilesSyntaxColorReachesACodeToken(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "current.json")
 	if err := os.WriteFile(path, []byte(`{"syntax": {"keyword": "#ff0000"}}`), 0o600); err != nil {
@@ -113,7 +128,7 @@ func TestAThemeFilesSyntaxColorReachesACodeToken(t *testing.T) {
 	reader := gotermboard.NewReader("", func(width int) []gotermboard.Line {
 		return renderer.Lines("```go\nfunc main() {}\n```\n", width)
 	}, gotermstyle.NewPalette(true))
-	if out := reader.Once(40); !strings.Contains(out, "\033[0;38;2;255;0;0mfunc") {
+	if out := reader.Once(40); !strings.Contains(out, keywordCode(t, path)+"func") {
 		t.Errorf("a keyword should draw in the theme file's syntax.keyword: %q", out)
 	}
 }
@@ -133,7 +148,8 @@ func TestADiffOfGoDrawsItsKeywordsOnTheAddedLinesTint(t *testing.T) {
 	if !strings.Contains(out, "╭─ go diff") {
 		t.Errorf("the box should name the changed lines' language: %q", out)
 	}
-	if !strings.Contains(out, "\033[0;38;2;255;0;0m\033[48;2;25;50;25mfunc") {
+	// The plus tint is the board's own fade of #64c864 a quarter into the panel's #000000.
+	if !strings.Contains(out, keywordCode(t, path)+"\033[48;2;25;50;25mfunc") {
 		t.Errorf("func should draw as a keyword on plus faded a quarter into the panel: %q", out)
 	}
 }

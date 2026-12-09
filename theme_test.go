@@ -25,6 +25,27 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// loadedTheme is the theme file at path as tuitheme reads it, so a test expects the codes
+// tuitheme writes for the roles it routes rather than spelling those codes out itself.
+func loadedTheme(t *testing.T, path string) *tuitheme.Theme {
+	t.Helper()
+	theme, err := tuitheme.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return theme
+}
+
+// selectionTint is the background the theme file at path gives the cursor's row.
+func selectionTint(t *testing.T, path string) string {
+	t.Helper()
+	tint := loadedTheme(t, path).Style("ui.selection").Bg.BackgroundCode()
+	if tint == "" {
+		t.Fatalf("the theme file at %s sets no selection background", path)
+	}
+	return tint
+}
+
 func TestTheCursorsRowWearsTheThemesSelectionAcrossItsWidthOrBoldBehindABarWithoutOne(t *testing.T) {
 	frame := Frame{StartAt: "one", Columns: []Column{{Title: "NAME"}, {Title: "STATE"}}, Groups: []Group{{Key: "g", Rows: []Row{
 		{Key: "one", Cells: []Cell{C("first", ""), C("failed", Red)}},
@@ -71,7 +92,7 @@ func TestTheCursorsRowWearsTheThemesSelectionAcrossItsWidthOrBoldBehindABarWitho
 	}
 	t.Setenv(tuitheme.PathEnv, path)
 	selected, other = rows()
-	tint := "\033[48;2;55;59;65m"
+	tint := selectionTint(t, path)
 	if !strings.HasPrefix(selected, tint) || !strings.Contains(selected, Red+tint) || strings.Contains(ansi.Strip(selected), "▌") {
 		t.Errorf("with a theme file the cursor's row should take its selection background, keeping its red: %q", selected)
 	}
@@ -122,12 +143,13 @@ func TestARoleOnEveryCellABoardDrawsTakesTheThemeFileAndRecolorsOnAReload(t *tes
 			}
 		}
 	}
-	wears("\033[0;38;2;255;0;0m")
+	first := loadedTheme(t, path).Code("ui.warning")
+	wears(first)
 	writeTheme("#00ff00")
-	theme, err := tuitheme.Load(path)
-	if err != nil {
-		t.Fatal(err)
+	theme := loadedTheme(t, path)
+	if reloaded := theme.Code("ui.warning"); first == "" || reloaded == first {
+		t.Fatalf("the two theme files should give ui.warning two codes, got %q and %q", first, reloaded)
 	}
 	m.Update(themeLoadedMsg{theme: theme})
-	wears("\033[0;38;2;0;255;0m")
+	wears(theme.Code("ui.warning"))
 }

@@ -216,7 +216,7 @@ func TestALookDrawsInsideItsMarginWithTwoLineRowsRuledApartAndTheCursorsRowBoldO
 	if strings.Contains(screen, "▸") || !strings.Contains(plain[height-3], "─") {
 		t.Errorf("want no row chevron and a rule over the keys:\n%s", screen)
 	}
-	tint := "\033[48;2;55;59;65m"
+	tint := selectionTint(t, path)
 	for _, row := range []int{4, 5} {
 		if !strings.Contains(lines[row], tint+Bold) || ansi.StringWidth(lines[row]) != width-sides {
 			t.Errorf("both of the cursor's lines should be bold on the selection to the table's edge: %q", lines[row])
