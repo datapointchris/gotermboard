@@ -138,60 +138,138 @@ func (m *Model) choosing(key tea.KeyPressMsg) tea.Cmd {
 // keys that answer. The question's text takes the room its choices and a line of the listing
 // leave, so the whole of what is confirmed shows, and the listing gives way to both.
 func (m *Model) questionLines(room int) (lines []string, keys string) {
+	if m.look().FooterPanel {
+		return m.questionPanel(room), m.questionKeys()
+	}
 	var answer []string
 	switch {
 	case m.asking.boxed():
 		answer = m.answerBox(max(1, min(m.asking.Box, (room-2)/2)))
 	case m.asking.typed():
 		answer = m.answer.wrapped("› ", m.width, room/typedAnswerShare)
+	default:
+		answer = m.choiceLines(m.width)
 	}
-	below := len(m.asking.Choices) + min(len(m.asking.Listing), 1) + len(answer)
-	for _, line := range m.wrapped(m.asking.Text, max(room-below, footerTextLines), "") {
-		lines = append(lines, m.painter.bold(line))
+	return append(m.questionAsks(room, m.width, len(answer)), answer...), m.questionKeys()
+}
+
+// questionPanel is the open question in a bordered panel: its listing and text, then how it is
+// answered under a rule. The border takes two of room's lines and the rule one, and the box's
+// lines draw with no border of their own.
+func (m *Model) questionPanel(room int) []string {
+	inner, room := panelInner(m.width), room-2
+	var answer []string
+	switch {
+	case m.asking.boxed():
+		answer = m.answer.boxed(inner, max(1, min(m.asking.Box, (room-1)/2)))
+	case m.asking.typed():
+		answer = m.answer.wrapped("› ", inner, room/typedAnswerShare)
+	default:
+		answer = m.choiceLines(inner)
 	}
+	if len(answer) > 0 {
+		room--
+	}
+	return m.panel(m.questionAsks(room, inner, len(answer)), answer)
+}
+
+// questionAsks is the open question's listing, then its text in bold, width cells wide. The text
+// takes the room that below lines of answer and a line of the listing leave, so the whole of
+// what is confirmed shows, and the listing gives way to both.
+func (m *Model) questionAsks(room, width, below int) []string {
+	var text []string
+	for _, line := range m.wrappedAt(m.asking.Text, width, max(room-below-min(len(m.asking.Listing), 1), footerTextLines), "") {
+		text = append(text, m.painter.bold(line))
+	}
+	return append(m.listingLines(room-below-len(text), width), text...)
+}
+
+// choiceLines is the open question's choices, a line each width cells wide.
+func (m *Model) choiceLines(width int) []string {
+	var lines []string
+	for _, choice := range m.asking.Choices {
+		lines = append(lines, ansi.Truncate("  "+m.painter.bold(choice.Key)+"  "+terminalcontrol.Strip(choice.Label), width, "…"))
+	}
+	return lines
+}
+
+// questionKeys is the keys that answer the open question.
+func (m *Model) questionKeys() string {
 	esc := "esc cancels"
 	if m.asking.Kept != nil {
 		esc = "esc keeps it for later"
 	}
-	keys = "enter confirms  esc cancels"
 	switch {
 	case len(m.asking.Choices) > 0:
 		picks := make([]string, len(m.asking.Choices))
 		for i, choice := range m.asking.Choices {
-			lines = append(lines, ansi.Truncate("  "+m.painter.bold(choice.Key)+"  "+terminalcontrol.Strip(choice.Label), m.width, "…"))
 			picks[i] = choice.Key
 		}
-		keys = strings.Join(picks, " ") + " chooses  esc cancels"
+		return strings.Join(picks, " ") + " chooses  esc cancels"
 	case m.asking.boxed():
-		lines = append(lines, answer...)
-		keys = "enter answers  alt+enter new line  " + esc + "  ctrl+u clears"
+		return "enter answers  alt+enter new line  " + esc + "  ctrl+u clears"
 	case m.asking.typed():
-		lines = append(lines, answer...)
-		keys = "enter answers  " + esc + "  ctrl+u clears"
+		return "enter answers  " + esc + "  ctrl+u clears"
 	}
-	return append(m.listingLines(room-len(lines)), lines...), keys
+	return "enter confirms  esc cancels"
 }
 
-// answerBox is the answer typed so far in a box with height lines inside its border, which
-// draws in the rules' gray.
+// answerBox is the answer typed so far in a box with height lines inside its border.
 func (m *Model) answerBox(height int) []string {
-	inner := max(1, m.width-4)
-	rule := strings.Repeat("─", max(0, m.width-2))
-	side := m.painter.cell(C("│", RuleCode))
-	box := []string{m.painter.cell(C("╭"+rule+"╮", RuleCode))}
-	for _, line := range m.answer.boxed(inner, height) {
-		box = append(box, side+" "+line+strings.Repeat(" ", max(0, inner-ansi.StringWidth(line)))+" "+side)
+	return m.panel(m.answer.boxed(panelInner(m.width), height))
+}
+
+// panel draws each section's lines inside one border across the screen, in the rules' gray, with
+// a rule between two sections. An empty section draws nothing. Each line is already cut to
+// panelInner's width.
+func (m *Model) panel(sections ...[]string) []string {
+	inner := panelInner(m.width)
+	across := strings.Repeat("─", max(0, m.width-2))
+	gray := func(s string) string { return m.painter.cell(C(s, RuleCode)) }
+	side := gray("│")
+	lines := []string{gray("╭" + across + "╮")}
+	drawn := false
+	for _, section := range sections {
+		if len(section) == 0 {
+			continue
+		}
+		if drawn {
+			lines = append(lines, gray("├"+across+"┤"))
+		}
+		drawn = true
+		for _, line := range section {
+			lines = append(lines, side+" "+line+strings.Repeat(" ", max(0, inner-ansi.StringWidth(line)))+" "+side)
+		}
 	}
-	return append(box, m.painter.cell(C("╰"+rule+"╯", RuleCode)))
+	return append(lines, gray("╰"+across+"╯"))
+}
+
+// panelInner is the width inside a panel across width cells: its two sides and a space by each.
+func panelInner(width int) int { return max(1, width-4) }
+
+// footerPanelShows says the footer draws a panel this frame: the board's look asks for one, and
+// a question is open or a key said something.
+func (m *Model) footerPanelShows() bool {
+	mode := m.mode()
+	return m.look().FooterPanel && (mode == askingMode || mode != filteringMode && m.said != "")
+}
+
+// saidWidth is the width what a key said wraps at in the footer: inside the panel where the
+// board's look draws one.
+func (m *Model) saidWidth() int {
+	if m.look().FooterPanel {
+		return panelInner(m.width)
+	}
+	return m.width
 }
 
 // typedAnswerShare is the part of a question's room that its typed answer may wrap onto, as one
 // in this many lines. A long answer then shows its end, so the table stays in view above it.
 const typedAnswerShare = 3
 
-// listingLines is the open question's Listing in room lines at most, the last saying how many
-// more there were where it held more than that.
-func (m *Model) listingLines(room int) []string {
+// listingLines is the open question's Listing in room lines at most, each cut at width, the last
+// saying how many more there were where it held more than that.
+func (m *Model) listingLines(room, width int) []string {
 	listing := m.asking.Listing
 	room = max(room, 1)
 	cut := len(listing) > room
@@ -200,10 +278,10 @@ func (m *Model) listingLines(room int) []string {
 	}
 	lines := make([]string, 0, room)
 	for _, line := range listing {
-		lines = append(lines, ansi.Truncate(m.painter.line(line), m.width, "…"))
+		lines = append(lines, ansi.Truncate(m.painter.line(line), width, "…"))
 	}
 	if cut {
-		lines = append(lines, ansi.Truncate(strconv.Itoa(len(m.asking.Listing)-len(listing))+" more", m.width, "…"))
+		lines = append(lines, ansi.Truncate(strconv.Itoa(len(m.asking.Listing)-len(listing))+" more", width, "…"))
 	}
 	return lines
 }
@@ -222,21 +300,21 @@ func wrappedLines(text string, width int) []string {
 	return strings.Split(ansi.Wrap(terminalcontrol.Strip(text), width, "/"), "\n")
 }
 
-// wrapped is text wrapped to the screen in most lines, at least one, the last ending in … and
-// then tail where more was left.
-func (m *Model) wrapped(text string, most int, tail string) []string {
-	lines := wrappedLines(text, m.width)
+// wrappedAt is text wrapped to width in most lines, at least one, the last ending in … and then
+// tail where more was left.
+func (m *Model) wrappedAt(text string, width, most int, tail string) []string {
+	lines := wrappedLines(text, width)
 	most = max(most, 1)
 	if len(lines) > most {
 		lines = lines[:most]
 		tail = "…" + tail
-		last := ansi.Truncate(lines[most-1], max(m.width-ansi.StringWidth(tail), 0), "")
-		lines[most-1] = ansi.Truncate(last+tail, m.width, "…")
+		last := ansi.Truncate(lines[most-1], max(width-ansi.StringWidth(tail), 0), "")
+		lines[most-1] = ansi.Truncate(last+tail, width, "…")
 	}
 	return lines
 }
 
 // saidCut says the footer cuts said short.
 func (m *Model) saidCut(said string) bool {
-	return len(wrappedLines(said, m.width)) > footerTextLines
+	return len(wrappedLines(said, m.saidWidth())) > footerTextLines
 }

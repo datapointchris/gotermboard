@@ -353,6 +353,9 @@ look.
   theme's selection, across every line the row draws. `NoRowChevrons` leaves each row's
   chevron cell blank. `NoSidePanel` gives the table the whole width at any size and unbinds
   `p`, for a board whose rows open in place, where the panel would only repeat the open row.
+  `FooterPanel` draws an open question, and what the last key said, in a bordered panel, so
+  a footer of several lines never reads as more of the table. Under a rule in that panel go
+  the question's choices, its typed line or its box.
 
 ## A row can open a document laid out at its width
 

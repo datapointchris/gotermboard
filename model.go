@@ -70,6 +70,10 @@ type Look struct {
 	// Rules puts the column titles on a line of their own with a rule under it, and a rule
 	// above the footer.
 	Rules bool
+	// FooterPanel draws an open question, and what the last key said, in a bordered panel, so
+	// a footer of several lines never reads as more of the table. A question's answer takes
+	// the panel's lower part, under a rule.
+	FooterPanel bool
 	// BoldCursor draws the cursor's row bold over the theme's selection, as it is where there
 	// is none.
 	BoldCursor bool
@@ -1787,10 +1791,11 @@ var (
 
 // footer is the work under way, then an open question and the keys that answer it, or else the
 // filter being typed, what the last key did, or the filter kept, then the keys. What a key did
-// shows until the next key, so a kept filter never hides a refusal.
+// shows until the next key, so a kept filter never hides a refusal. A panel's own border stands
+// in for the rule above the footer.
 func (m *Model) footer() []string {
 	var lines []string
-	if m.look().Rules {
+	if m.look().Rules && !m.footerPanelShows() {
 		lines = append(lines, RuleThin.across(m.painter, m.width, ""))
 	}
 	if work := m.underWay(); work != "" {
@@ -1804,7 +1809,11 @@ func (m *Model) footer() []string {
 	case m.mode() == filteringMode:
 		lines = append(lines, m.filterLine.draw("/", m.width))
 	case m.said != "":
-		lines = append(lines, m.wrapped(m.said, footerTextLines, " "+saidReadKey+" reads it whole")...)
+		said := m.wrappedAt(m.said, m.saidWidth(), footerTextLines, " "+saidReadKey+" reads it whole")
+		if m.look().FooterPanel {
+			said = m.panel(said)
+		}
+		lines = append(lines, said...)
 	case m.display.filter != "":
 		lines = append(lines, ansi.Truncate("filter (esc clears): "+m.display.filter, m.width, "…"))
 	}

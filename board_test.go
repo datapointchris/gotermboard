@@ -920,6 +920,32 @@ func (b boxBoard) Actions() []Action {
 	}}}
 }
 
+type panelBoard struct{ boxBoard }
+
+func (panelBoard) Look(int) Look { return Look{FooterPanel: true} }
+
+// A board whose look asks for a footer panel draws a box question's text and answer in one border,
+// a rule between them, and what a key said in a border of its own.
+func TestAFooterPanelBordersTheQuestionWithItsAnswerAndWhatAKeySaid(t *testing.T) {
+	var answers []string
+	draft := ""
+	frame := Frame{Columns: []Column{{Title: ""}}, Groups: []Group{{Key: "g", Rows: []Row{{Key: "row-0", Cells: []Cell{C("row-0", "")}}}}}}
+	m := NewModel(panelBoard{boxBoard{fixedBoard{frame}, &answers, &draft}}, gotermstyle.NewPalette(false))
+	m.Update(tea.WindowSizeMsg{Width: 30, Height: 20})
+	m.Update(typedKey("r"))
+	m.Update(typedKey("a"))
+	asked := strings.Split(m.screen(), "\n")
+	at := slices.IndexFunc(asked, func(line string) bool { return strings.HasPrefix(line, "│ reply:") })
+	if at < 1 || !strings.HasPrefix(asked[at-1], "╭") || !strings.HasPrefix(asked[at+1], "├") || !strings.HasPrefix(asked[at+2], "│ a█") || strings.Count(m.screen(), "╭") != 1 {
+		t.Fatalf("the question's text and its answer should share one border, a rule between them:\n%s", m.screen())
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m.Say("refused")
+	if screen := m.screen(); !strings.Contains(screen, "╭") || !strings.Contains(screen, "│ refused") || !strings.Contains(screen, "╰") {
+		t.Errorf("what a key said should draw in a border:\n%s", screen)
+	}
+}
+
 // A box takes several lines under the table, alt+enter starting each, and enter hands them over.
 // esc keeps what was typed, and the next question opens on it.
 func TestABoxTakesLinesUntilEnterAndEscKeepsThemForTheNextAsk(t *testing.T) {
