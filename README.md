@@ -248,7 +248,11 @@ file that will not load at start leaves those 16 too, and the footer says why.
   `MarkCode` instead. The `markdown` package names one for every cell, and its code takes the
   nvim-treesitter capture closest to each token, under `syntax`, so a theme file made from an
   editor's colors reaches it. A name the file lacks falls back to the wider one, so
-  `syntax.type.builtin` draws as `syntax.type`. A heading stays bold whatever its role says.
+  `syntax.type.builtin` draws as `syntax.type`. Code that no capture covers, such as a shell
+  command's argument, draws in `ui.text`, as chroma's styles draw it. A shell command's name
+  draws in `syntax.function.call` and a flag in `syntax.variable.parameter`, as nvim's bash
+  captures name them. A fence with no language draws in `markdown.raw.block`. A heading stays
+  bold whatever its role says.
   The board looks a role up as it draws, so a reload recolors what is already laid out.
   `Line.Paint` draws a role in the built-in theme, for a line printed outside a board.
 - **SIGUSR2 reads the file again**, so a theme change recolors a running board with no

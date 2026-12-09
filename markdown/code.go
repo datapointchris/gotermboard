@@ -109,16 +109,24 @@ func highlighted(language, source string) []gotermboard.Line {
 	if err != nil {
 		return plain()
 	}
+	var cells []gotermboard.Cell
+	if shellLexers[lexer.Config().Name] {
+		cells = shellCells(tokens.Tokens())
+	} else {
+		for _, token := range tokens.Tokens() {
+			cells = append(cells, inRole(token.Value, tokenRole(token.Type)))
+		}
+	}
 	var lines []gotermboard.Line
 	var line gotermboard.Line
-	for _, token := range tokens.Tokens() {
-		for at, piece := range strings.Split(token.Value, "\n") {
+	for _, cell := range cells {
+		for at, piece := range strings.Split(cell.Text, "\n") {
 			if at > 0 {
 				lines = append(lines, line)
 				line = nil
 			}
 			if piece != "" {
-				line = append(line, inRole(piece, tokenRole(token.Type)))
+				line = append(line, inRole(piece, cell.Role))
 			}
 		}
 	}
@@ -128,8 +136,13 @@ func highlighted(language, source string) []gotermboard.Line {
 	return lines
 }
 
-// blockRole is the role of code no syntax role covers.
+// blockRole is the role of a fence that names no language chroma knows.
 const blockRole = "markdown.raw.block"
+
+// codeTextRole is the role of highlighted code that no syntax role covers, such as a shell
+// command's argument. It is the text's own color, as chroma's styles draw Text. Many themes give
+// blockRole the string color, so code in it would read as a string.
+const codeTextRole = "ui.text"
 
 // tokenRole is the theme role a token draws in, named for the nvim-treesitter capture closest to
 // the chroma token, so a theme file made from an editor's colors reaches it. A narrower name
@@ -143,6 +156,8 @@ func tokenRole(token chroma.TokenType) string {
 		return "syntax.type.builtin"
 	case token == chroma.KeywordNamespace:
 		return "syntax.keyword.import"
+	case token == chroma.KeywordConstant:
+		return "syntax.constant.builtin"
 	case token.InCategory(chroma.Keyword):
 		return "syntax.keyword"
 	case token == chroma.LiteralStringDoc:
@@ -151,7 +166,7 @@ func tokenRole(token chroma.TokenType) string {
 		return "syntax.string.escape"
 	case token == chroma.LiteralStringRegex:
 		return "syntax.string.regexp"
-	case token.InSubCategory(chroma.LiteralString):
+	case token.InSubCategory(chroma.LiteralString), token == chroma.Literal:
 		return "syntax.string"
 	case token.InSubCategory(chroma.LiteralNumber):
 		return "syntax.number"
@@ -161,8 +176,10 @@ func tokenRole(token chroma.TokenType) string {
 		return "syntax.variable.builtin"
 	case token.InSubCategory(chroma.NameFunction):
 		return "syntax.function"
-	case token == chroma.NameClass:
+	case token == chroma.NameClass, token == chroma.NameException:
 		return "syntax.type"
+	case token == chroma.NameConstant:
+		return "syntax.constant"
 	case token == chroma.NameAttribute, token == chroma.NameDecorator:
 		return "syntax.attribute"
 	case token == chroma.NameTag:
@@ -173,11 +190,11 @@ func tokenRole(token chroma.TokenType) string {
 		return "syntax.property"
 	case token == chroma.NameLabel:
 		return "syntax.label"
-	case token == chroma.Name, token.InSubCategory(chroma.NameVariable):
+	case token == chroma.Name, token == chroma.NameOther, token.InSubCategory(chroma.NameVariable):
 		return "syntax.variable"
 	case token.InCategory(chroma.Operator):
 		return "syntax.operator"
-	case token.InCategory(chroma.Punctuation):
+	case token.InCategory(chroma.Punctuation), token == chroma.TextPunctuation:
 		return "syntax.punctuation"
 	case token == chroma.GenericInserted:
 		return "syntax.diff.plus"
@@ -188,5 +205,5 @@ func tokenRole(token chroma.TokenType) string {
 	case token == chroma.GenericSubheading:
 		return "syntax.attribute"
 	}
-	return blockRole
+	return codeTextRole
 }
