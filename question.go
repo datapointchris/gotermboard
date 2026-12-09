@@ -207,7 +207,7 @@ func (m *Model) questionKeys() string {
 		}
 		return strings.Join(picks, " ") + " chooses  esc cancels"
 	case m.asking.boxed():
-		return "enter answers  alt+enter new line  " + esc + "  ctrl+u clears"
+		return "enter answers  shift+enter new line  " + esc + "  ctrl+u clears"
 	case m.asking.typed():
 		return "enter answers  " + esc + "  ctrl+u clears"
 	}

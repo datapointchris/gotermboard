@@ -826,7 +826,9 @@ the left. When a key or a paste grows the footer, the cursor's row stays in view
 or return a command, such as one that opens an editor.
 
 For an answer of several lines, `Box` sets how many lines tall a bordered box under the question
-is. `alt+enter` or `shift+enter` starts a new line in it, and a paste keeps its newlines. `enter`
+is. `shift+enter` or `alt+enter` starts a new line in it, and the footer names `shift+enter`. Some
+terminals send shift+enter as escape then enter. The program reads those two bytes as `alt+enter`.
+A paste keeps its newlines. `enter`
 hands `Answer` every line, trimmed at its ends. The box takes at most half of the question's room,
 so the open row's text stays readable above it. Past its height the box shows its last lines, so
 the end and the cursor stay in view. `Kept` takes what was typed when `esc` closes the question,
