@@ -74,4 +74,14 @@ func TestAProgramReopensOnItsOwnTabAndNeverTheEntityPage(t *testing.T) {
 		}
 		press(tabs, tabKey)
 	}
+	if _, shows := tabs.PageShows(); shows {
+		t.Errorf("off the page, PageShows answered a ref")
+	}
+	ref := EntityRef{Kind: "thing", ID: "a"}
+	if err := tabs.OpenPage(ref); err != nil {
+		t.Fatal(err)
+	}
+	if got, shows := tabs.PageShows(); !shows || got != ref {
+		t.Errorf("the page opened on %v answers %v, %t", ref, got, shows)
+	}
 }

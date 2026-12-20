@@ -141,6 +141,15 @@ func (t *Tabs) active() *Model { return t.models[t.at] }
 // the file.
 func (t *Tabs) ReopensOn() string { return t.names[t.reopens] }
 
+// PageShows is what the entity page shows while it is the tab showing. It answers false on any
+// other tab, before EntityPage names one, and where the page shows nothing yet.
+func (t *Tabs) PageShows() (EntityRef, bool) {
+	if !t.hasPage || t.at != t.page || t.pageShows == nil {
+		return EntityRef{}, false
+	}
+	return *t.pageShows, true
+}
+
 // cycleActions are tab's keys, which join each view's one action table. A single tab has
 // nothing to cycle, so it has none.
 func (t *Tabs) cycleActions() []Action {
