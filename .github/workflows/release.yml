@@ -20,6 +20,9 @@ jobs:
   # version on demand and caches it permanently.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
 
   release:
     needs: [validate]
