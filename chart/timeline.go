@@ -2,7 +2,6 @@ package chart
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -154,17 +153,11 @@ func (t Timeline) axis(from, to time.Time, labelWidth, plot int) gotermboard.Lin
 	return gotermboard.Line{gotermboard.C(strings.Repeat(" ", labelWidth)+strings.TrimRight(string(cells), " "), "")}
 }
 
-// elapsed is a duration short enough for an axis, in its largest whole unit.
+// elapsed is a duration for an axis: gotermboard.Ago's one unit, and a bare 0 where the axis
+// starts.
 func elapsed(d time.Duration) string {
-	switch {
-	case d <= 0:
+	if d <= 0 {
 		return "0"
-	case d < time.Minute:
-		return strconv.Itoa(int(d.Seconds())) + "s"
-	case d < time.Hour:
-		return strconv.Itoa(int(d.Minutes())) + "m"
-	case d < 48*time.Hour:
-		return strconv.Itoa(int(d.Hours())) + "h"
 	}
-	return strconv.Itoa(int(d.Hours()/24)) + "d"
+	return gotermboard.Ago(d)
 }
