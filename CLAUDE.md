@@ -49,10 +49,12 @@ set in one place.
   such text otherwise drives the terminal: OSC 52 sets the clipboard, and CSI hides lines. The
   model strips a board's frame as it reads it, and a document as it lays one out, so the layout
   measures what draws. The painter's `line`, `cell` and `bold` strip again before a color goes
-  on. A footer line that appends a caller's string strips it there, and a typed line strips each
-  key and paste as it enters, so a new place that draws such text strips it too. Key hints, a
-  tab's name and a source's name are not stripped, because a program writes them in its own
-  code. The stored value keeps its bytes. `terminal_controls_test.go` draws each place.
+  on. A footer or overlay line paints a caller's string as a cell through the painter rather
+  than stripping it by hand. Text that wraps before it draws, as a question and a board's purpose
+  do, strips before the wrap, so the wrap measures what draws. A typed line strips each key and
+  paste as it enters. So a new place that draws such text paints it through the painter. Key
+  hints, a tab's name and a source's name are not stripped, because a program writes them in its
+  own code. The stored value keeps its bytes. `terminal_controls_test.go` draws each place.
 - **`floortest.Check` presses only `?`, enter, `esc`, `/`, `q` and tab.** Every board already
   binds those keys, so the check forces none on a program. Each further key it asked for would
   force that key on every program that calls it.

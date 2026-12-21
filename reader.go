@@ -13,7 +13,6 @@ import (
 	"github.com/datapointchris/gotermstyle"
 
 	"github.com/datapointchris/gotermboard/breadcrumb"
-	"github.com/datapointchris/gotermboard/terminalcontrol"
 )
 
 // hitContext is how many rows a search leaves above the row it lands on.
@@ -550,7 +549,7 @@ func (r *Reader) footer() string {
 	case r.query != "":
 		parts = append(parts, "/"+r.query, r.hitsSaid(), "n/N match", "esc clears")
 	case r.said != "":
-		parts = append(parts, terminalcontrol.Strip(r.said))
+		parts = append(parts, r.painter.cell(C(r.said, "")))
 	default:
 		parts = append(parts, r.footerHints()...)
 	}

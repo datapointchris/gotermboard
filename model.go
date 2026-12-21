@@ -1831,7 +1831,7 @@ func (m *Model) footer() []string {
 		lines = append(lines, RuleThin.across(m.painter, m.width, ""))
 	}
 	if work := m.underWay(); work != "" {
-		lines = append(lines, ansi.Truncate(m.painter.cell(C(spinner[m.spinAt], Yellow))+" "+terminalcontrol.Strip(work), m.width, "…"))
+		lines = append(lines, ansi.Truncate(m.painter.line(Line{C(spinner[m.spinAt], Yellow), C(" "+work, "")}), m.width, "…"))
 	}
 	if m.mode() == askingMode {
 		asked, keys := m.questionLines(m.height - len(m.header()) - len(m.frame.Strip) - len(lines) - 2)
@@ -1850,7 +1850,7 @@ func (m *Model) footer() []string {
 		lines = append(lines, ansi.Truncate("filter (esc clears): "+m.display.filter, m.width, "…"))
 	}
 	if locked := m.lockLine(); locked != "" {
-		lines = append(lines, ansi.Truncate(m.painter.cell(C(LockGlyph, LockCode))+" "+terminalcontrol.Strip(locked), m.width, "…"))
+		lines = append(lines, ansi.Truncate(m.painter.line(Line{C(LockGlyph, LockCode), C(" "+locked, "")}), m.width, "…"))
 	}
 	return append(lines, ansi.Truncate(strings.Join(hintWords(m.footerHints()), hintGap), m.width, "…"))
 }
@@ -2077,7 +2077,7 @@ func (m *Model) readLines() []string {
 		case status.Fault != "":
 			line += "  " + m.painter.cell(C(status.Fault, Red))
 		case status.Note != "":
-			line += "  " + terminalcontrol.Strip(status.Note)
+			line += "  " + m.painter.cell(C(status.Note, ""))
 		}
 		lines = append(lines, ansi.Truncate(line, m.width, "…"))
 	}

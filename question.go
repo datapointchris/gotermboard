@@ -188,7 +188,7 @@ func (m *Model) questionAsks(room, width, below int) []string {
 func (m *Model) choiceLines(width int) []string {
 	var lines []string
 	for _, choice := range m.asking.Choices {
-		lines = append(lines, ansi.Truncate("  "+m.painter.bold(choice.Key)+"  "+terminalcontrol.Strip(choice.Label), width, "…"))
+		lines = append(lines, ansi.Truncate("  "+m.painter.bold(choice.Key)+"  "+m.painter.cell(C(choice.Label, "")), width, "…"))
 	}
 	return lines
 }
