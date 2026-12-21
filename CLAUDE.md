@@ -17,6 +17,20 @@ while the release looks shipped.
 **The ban covers a commit that merely discusses the trailer.** Name it some other way — "that
 marker" — and never quote it.
 
+## Every subprocess has one door
+
+The library starts other programs through two functions, so a timeout or an error's wording is
+set in one place.
+
+- **`tmux` in `hand_over.go` runs every tmux call the library makes itself.** `OpenWindow`,
+  `OpenWindowBehind` and the nvim diff handover's `NameWindow` reach tmux only through it, and
+  it holds `windowTimeout`.
+- **`handOver` runs every program that takes the terminal.** A caller passes `HandOver` the
+  command, and `EditorCommand` and `NvimDiffHandover.Command` build the `*exec.Cmd` it is
+  handed. `OpenClaudeSession` hands its own command to `handOver` outside tmux.
+
+`exec.LookPath` only looks a program up, so it may be called anywhere.
+
 ## Constraints that must not regress
 
 - **A major here is an outage rather than a version**, because the module path carries

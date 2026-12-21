@@ -1,7 +1,9 @@
 package gotermboard
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -179,8 +181,24 @@ func (s *stderrTail) kept() []byte {
 	return slices.Clone(s.held)
 }
 
-// windowTimeout bounds tmux opening a window, which answers at once on a live server.
+// windowTimeout bounds each tmux call, which answers at once on a live server.
 const windowTimeout = 5 * time.Second
+
+// tmux runs tmux with args, bounded by windowTimeout, and is the one way this package reaches
+// tmux. It answers what tmux wrote to stdout. A failure's error is the last line tmux wrote to
+// stderr, or how it ended where it wrote nothing.
+func tmux(args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), windowTimeout)
+	defer cancel()
+	var stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "tmux", args...)
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return out, errors.New(LastLine(stderr.Bytes(), err))
+	}
+	return out, nil
+}
 
 // OpenWindow runs argv in a new tmux window named name, in dir where dir is not empty. tmux
 // makes the window current, and the board keeps running in its own. tmux runs several
@@ -232,10 +250,8 @@ func openWindow(name, dir string, argv []string, behind bool, needs []string) er
 		}
 		args = append(args, "-c", dir)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), windowTimeout)
-	defer cancel()
-	if out, err := exec.CommandContext(ctx, "tmux", append(args, argv...)...).CombinedOutput(); err != nil {
-		return fmt.Errorf("tmux could not open %s: %s", name, LastLine(out, err))
+	if _, err := tmux(append(args, argv...)...); err != nil {
+		return fmt.Errorf("tmux could not open %s: %w", name, err)
 	}
 	return nil
 }

@@ -326,11 +326,6 @@ func nameWindow(name string) (restore func()) {
 	if os.Getenv("TMUX") == "" || pane == "" {
 		return func() {}
 	}
-	tmux := func(args ...string) ([]byte, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), windowTimeout)
-		defer cancel()
-		return exec.CommandContext(ctx, "tmux", args...).Output()
-	}
 	out, err := tmux("display-message", "-p", "-t", pane, "#{window_name}\t#{automatic-rename}")
 	own, automatic, found := strings.Cut(strings.TrimRight(string(out), "\n"), "\t")
 	if err != nil || !found {
