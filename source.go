@@ -22,6 +22,18 @@ type Status struct {
 	// Reading says a read is under way.
 	Reading bool `json:"reading,omitempty"`
 	every   time.Duration
+	// forced says Force asked for a read that no Claim has started yet.
+	forced bool
+}
+
+// dueAt is when the source next comes due: at once where a read is forced, and otherwise its
+// interval after the last try began. Claim starts reads by it, and a frame reads it to say
+// whether what it drew still answers.
+func (s Status) dueAt() time.Time {
+	if s.forced {
+		return s.TriedAt
+	}
+	return s.TriedAt.Add(s.every)
 }
 
 // Refresher is a Source with its value's type out of the way, for the loop that
@@ -44,7 +56,6 @@ type Source[T any] struct {
 	mu     sync.Mutex
 	value  T
 	status Status
-	forced bool
 }
 
 // NewSource declares a read. read answers the value, a note on what it could not
@@ -72,11 +83,10 @@ func (s *Source[T]) Status() Status {
 func (s *Source[T]) Claim(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	due := s.forced || now.Sub(s.status.TriedAt) >= s.every
-	if s.status.Reading || !due {
+	if s.status.Reading || now.Before(s.status.dueAt()) {
 		return false
 	}
-	s.forced = false
+	s.status.forced = false
 	s.status.Reading, s.status.TriedAt = true, now
 	return true
 }
@@ -85,7 +95,7 @@ func (s *Source[T]) Claim(now time.Time) bool {
 func (s *Source[T]) Force() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.forced = true
+	s.status.forced = true
 }
 
 // Refresh reads once, keeping the last good value where the read fails.

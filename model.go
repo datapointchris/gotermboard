@@ -1358,7 +1358,7 @@ func (m *Model) readNow() readings {
 		r.reading = r.reading || status.Reading
 		r.failing = r.failing || status.Fault != ""
 		r.landed = r.landed && !status.Reading && status.Fault == "" && !status.ReadAt.IsZero()
-		if due := status.TriedAt.Add(status.every); status.every > 0 && (r.due.IsZero() || due.Before(r.due)) {
+		if due := status.dueAt(); r.due.IsZero() || due.Before(r.due) {
 			r.due = due
 		}
 	}
