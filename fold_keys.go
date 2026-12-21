@@ -94,8 +94,7 @@ func (m *Model) FoldUnderCursor() tea.Cmd {
 // everyNode is every group, fold and row the table would draw were every group and fold open,
 // in the order it would draw them.
 func (m *Model) everyNode() []node {
-	d := m.display
-	d.panelShown = m.panelWidth() > 0
+	d := m.walked()
 	d.everyOpen = true
 	return d.walk(m.frame.Groups, 0, -1, false, nil)
 }
@@ -125,8 +124,7 @@ func (m *Model) underCursor() []node {
 // openEach opens or folds each of nodes that toggles and is not that way already. A group's fold
 // and a row's text are kept, and a fold's is not, as space keeps them.
 func (m *Model) openEach(nodes []node, open bool) {
-	now := m.display
-	now.panelShown = m.panelWidth() > 0
+	now := m.walked()
 	for _, n := range nodes {
 		switch {
 		case !n.toggles:

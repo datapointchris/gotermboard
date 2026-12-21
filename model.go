@@ -1519,25 +1519,30 @@ func (m *Model) laidOut() ([]node, []Column, []int) {
 // kept is the frame's layout and its line index, built again only where what it was laid out for
 // has moved.
 func (m *Model) kept() *keptLayout {
-	d := m.display
-	d.panelShown = m.panelWidth() > 0
-	width, look := m.tableWidth(), m.look()
-	if kept := m.layout; kept != nil && kept.fits(d, width, look) {
+	d := m.walked()
+	key := m.layoutKeyOf(d)
+	if kept := m.layout; kept != nil && kept.layoutKey == key {
 		return kept
 	}
-	nodes, columns, widths := d.nodes(m.frame.Groups, m.frame.Columns, width, look, m.frame.SymbolWidth, m.nodesHint)
+	nodes, columns, widths := d.nodes(m.frame.Groups, m.frame.Columns, key.width, key.look, m.frame.SymbolWidth, m.nodesHint)
 	m.nodesHint = len(nodes)
-	k := &keptLayout{
-		width: width, look: look, under: d.under, panelShown: d.panelShown, filter: d.filter, locked: refOf(d.lockedTo()), lockAnswers: d.lockAnswers(),
-		toggles: d.toggles, nodes: nodes, columns: columns, widths: widths, symbols: m.frame.SymbolWidth,
-	}
+	k := &keptLayout{layoutKey: key, nodes: nodes, columns: columns, widths: widths, symbols: m.frame.SymbolWidth}
 	k.ix = k.index(m.frame.Groups, d.foldsOf)
 	m.layout = k
 	return k
 }
 
-// keptLayout is one frame's layout, its line index, and what it was laid out for beside the frame.
-type keptLayout struct {
+// walked is the display as every walk of the frame reads it, with what the Model knows beside
+// it filled in.
+func (m *Model) walked() display {
+	d := m.display
+	d.panelShown = m.panelWidth() > 0
+	return d
+}
+
+// layoutKey is everything beside the frame that a layout was laid out for. A kept layout answers
+// again only while its key equals the one now.
+type layoutKey struct {
 	width             int
 	look              Look
 	under, panelShown bool
@@ -1545,8 +1550,21 @@ type keptLayout struct {
 	locked            EntityRef
 	// lockAnswers is the lock's count of cover answers, so an answer landing lays the frame out again.
 	lockAnswers int
-	// toggles is the display's count of folds and opens when this was laid out.
+	// toggles is the display's count of folds and opens.
 	toggles uint64
+}
+
+// layoutKeyOf is the key a layout of d at the table's width and look is laid out for.
+func (m *Model) layoutKeyOf(d display) layoutKey {
+	return layoutKey{
+		width: m.tableWidth(), look: m.look(), under: d.under, panelShown: d.panelShown, filter: d.filter,
+		locked: refOf(d.lockedTo()), lockAnswers: d.lockAnswers(), toggles: d.toggles,
+	}
+}
+
+// keptLayout is one frame's layout, its line index, and what it was laid out for beside the frame.
+type keptLayout struct {
+	layoutKey
 	nodes   []node
 	columns []Column
 	widths  []int
@@ -1567,11 +1585,6 @@ func (m *Model) rereadDocuments() {
 	default:
 		m.layout.panel = keptPanel{}
 	}
-}
-
-func (k *keptLayout) fits(d display, width int, look Look) bool {
-	return k.width == width && k.look == look && k.under == d.under && k.panelShown == d.panelShown &&
-		k.filter == d.filter && k.locked == refOf(d.lockedTo()) && k.lockAnswers == d.lockAnswers() && k.toggles == d.toggles
 }
 
 // stop is the node at the cursor's stop at.
