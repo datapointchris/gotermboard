@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // KeyAction is one row of a key table, for a screen of type H. The key handler, the footer and
@@ -194,13 +195,47 @@ func FooterHints[H any](actions []KeyAction[H]) []string {
 // FooterHintsFor is FooterHints on host, each key's words followed by its Count where that is
 // more than one.
 func FooterHintsFor[H any](host H, actions []KeyAction[H]) []string {
-	var hints []string
+	return hintWords(footerHintsOf(host, actions))
+}
+
+// footerHint is one hint a footer draws: its words, and the key a click on them presses, or
+// none.
+type footerHint struct{ words, key string }
+
+// hintGap is what a footer draws between two hints.
+const hintGap = "  "
+
+// footerHintsOf is FooterHintsFor's hints, each with the key it names.
+func footerHintsOf[H any](host H, actions []KeyAction[H]) []footerHint {
+	var hints []footerHint
 	for _, action := range footerOrder(actions) {
 		if action.Footer != "" {
-			hints = append(hints, footerWords(host, action))
+			hints = append(hints, footerHint{words: footerWords(host, action), key: action.Keys[0]})
 		}
 	}
 	return hints
+}
+
+func hintWords(hints []footerHint) []string {
+	words := make([]string, 0, len(hints))
+	for _, h := range hints {
+		words = append(words, h.words)
+	}
+	return words
+}
+
+// hintAt is the key of the hint that hints, drawn hintGap apart from column 0, draw at x, and
+// empty where x falls on none.
+func hintAt(hints []footerHint, x int) string {
+	left := 0
+	for _, h := range hints {
+		right := left + ansi.StringWidth(h.words)
+		if x >= left && x < right {
+			return h.key
+		}
+		left = right + len(hintGap)
+	}
+	return ""
 }
 
 // footerOrder is actions as the footer lists them: each that Goes, then the rest, each set in

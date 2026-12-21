@@ -1054,27 +1054,19 @@ func (m *Model) clicked(x, y int) tea.Cmd {
 
 // clickedHint does what the key does whose hint the footer draws at x.
 func (m *Model) clickedHint(x int) tea.Cmd {
-	type hint struct{ words, key string }
-	var hints []hint
-	hinted := m.footerActions()
-	if prefix := m.pendingPrefix; prefix != nil {
-		hints = append(hints, hint{words: prefix.Keys[0] + "…"})
-		hinted = applyingTo(m, prefix.secondKeys)
-	}
-	for _, action := range footerOrder(hinted) {
-		if action.Footer != "" {
-			hints = append(hints, hint{footerWords(m, action), action.Keys[0]})
-		}
-	}
-	left := 0
-	for _, h := range hints {
-		right := left + ansi.StringWidth(h.words)
-		if x >= left && x < right && h.key != "" {
-			return m.ranKey(h.key)
-		}
-		left = right + 2
+	if key := hintAt(m.footerHints(), x); key != "" {
+		return m.ranKey(key)
 	}
 	return nil
+}
+
+// footerHints is the hints the footer's last line draws, in order, which a click on that line
+// reads too. While a prefix key waits, its own hint leads and presses nothing.
+func (m *Model) footerHints() []footerHint {
+	if prefix := m.pendingPrefix; prefix != nil {
+		return append([]footerHint{{words: prefix.Keys[0] + "…"}}, footerHintsOf(m, applyingTo(m, prefix.secondKeys))...)
+	}
+	return footerHintsOf(m, m.footerActions())
 }
 
 // copied puts text that the mouse chose on the clipboard, and says so on the footer showing.
@@ -1860,11 +1852,7 @@ func (m *Model) footer() []string {
 	if locked := m.lockLine(); locked != "" {
 		lines = append(lines, ansi.Truncate(m.painter.cell(C(LockGlyph, LockCode))+" "+terminalcontrol.Strip(locked), m.width, "…"))
 	}
-	hints := FooterHintsFor(m, m.footerActions())
-	if prefix := m.pendingPrefix; prefix != nil {
-		hints = append([]string{prefix.Keys[0] + "…"}, FooterHintsFor(m, applyingTo(m, prefix.secondKeys))...)
-	}
-	return append(lines, ansi.Truncate(strings.Join(hints, "  "), m.width, "…"))
+	return append(lines, ansi.Truncate(strings.Join(hintWords(m.footerHints()), hintGap), m.width, "…"))
 }
 
 // View is Bubble Tea's.

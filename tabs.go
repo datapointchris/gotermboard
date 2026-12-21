@@ -267,37 +267,58 @@ func (t *Tabs) View() tea.View {
 // Where there is no color, brackets take the current tab's padding, so no name moves. Under a
 // lock it leaves out each tab holding nothing locked, and names the lock after the tabs.
 func (t *Tabs) tabLine() string {
-	parts := make([]string, 0, len(t.names)+1)
-	for _, i := range t.listed(time.Now()) {
-		name := t.names[i]
-		switch {
-		case i != t.at:
-			parts = append(parts, t.painter.cell(Cell{Text: " " + name + " ", Role: "ui.muted"}))
-		case t.painter.on():
-			parts = append(parts, t.painter.cell(Cell{Text: " " + name + " ", Code: Bold, Role: "ui.warning"}))
-		default:
-			parts = append(parts, "["+name+"]")
-		}
+	tabs := t.drawnTabs(time.Now())
+	parts := make([]string, 0, len(tabs)+1)
+	for _, tab := range tabs {
+		parts = append(parts, tab.drawn)
 	}
 	if ref := t.lock.ref; ref != nil {
 		parts = append(parts, t.painter.cell(C(LockGlyph+" "+ref.Kind+" "+ref.ID, LockCode)))
 	}
-	return ansi.Truncate(strings.Join(parts, "  "), t.active().width, "…")
+	return ansi.Truncate(strings.Join(parts, tabGap), t.active().width, "…")
 }
 
-// clickedTab shows the tab whose name the tab line draws at x, measured as tabLine lays them out.
+// tabGap is what the tab line draws between two tabs.
+const tabGap = "  "
+
+// drawnTab is one tab the tab line names: its place among the tabs, and its name as drawn.
+type drawnTab struct {
+	at    int
+	drawn string
+}
+
+// drawnTabs is each tab the tab line names at now, in order, drawn as the line draws it, which a
+// click on the line reads too.
+func (t *Tabs) drawnTabs(now time.Time) []drawnTab {
+	listed := t.listed(now)
+	tabs := make([]drawnTab, 0, len(listed))
+	for _, i := range listed {
+		name := t.names[i]
+		drawn := "[" + name + "]"
+		switch {
+		case i != t.at:
+			drawn = t.painter.cell(Cell{Text: " " + name + " ", Role: "ui.muted"})
+		case t.painter.on():
+			drawn = t.painter.cell(Cell{Text: " " + name + " ", Code: Bold, Role: "ui.warning"})
+		}
+		tabs = append(tabs, drawnTab{at: i, drawn: drawn})
+	}
+	return tabs
+}
+
+// clickedTab shows the tab whose name the tab line draws at x.
 func (t *Tabs) clickedTab(x int) tea.Cmd {
 	left := 0
-	for _, i := range t.listed(time.Now()) {
-		right := left + ansi.StringWidth(t.names[i]) + 2
+	for _, tab := range t.drawnTabs(time.Now()) {
+		right := left + ansi.StringWidth(tab.drawn)
 		if x >= left && x < right {
-			if i == t.at {
+			if tab.at == t.at {
 				return nil
 			}
 			t.forgetBack()
-			return t.show(i)
+			return t.show(tab.at)
 		}
-		left = right + 2
+		left = right + len(tabGap)
 	}
 	return nil
 }
