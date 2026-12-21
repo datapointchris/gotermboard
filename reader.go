@@ -355,6 +355,16 @@ func readerActions() []KeyAction[*Reader] {
 	}
 }
 
+// ReaderKeyLines is every key a Reader binds, each with its label, wrapped to width, for a
+// program's help to list. A Reader's ? overlay draws the same rows, less those that do not apply.
+func ReaderKeyLines(width int) []string {
+	var lines []string
+	for _, action := range readerActions() {
+		lines = append(lines, keyLines(action, width)...)
+	}
+	return lines
+}
+
 // actions is the Reader's key table as it applies now, which the handler, the footer and the ?
 // overlay read. Its own keys come first, so a board's n steps only while no search has hits.
 func (r *Reader) actions() []KeyAction[*Reader] { return ActionsNow(r, readerActions(), r.boardKeys) }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/datapointchris/gotermboard"
@@ -17,7 +18,16 @@ import (
 	"golang.org/x/term"
 )
 
-const usage = `read-markdown draws markdown on a full-screen reader
+// usageWidth is the width the help's key lines wrap at.
+const usageWidth = 80
+
+// usage is the help: what the command takes, then every key of the reader, from the reader's
+// own key table.
+func usage() string {
+	return usageHead + "\nKeys:\n" + strings.Join(gotermboard.ReaderKeyLines(usageWidth), "\n") + "\n"
+}
+
+const usageHead = `read-markdown draws markdown on a full-screen reader
 
 Usage:
   read-markdown [file]
@@ -30,17 +40,6 @@ Flags:
   --width int   Columns to print at where standard output is no terminal (default 100)
   --version     Print the version and exit
   --help        Print this and exit
-
-Keys:
-  j k, arrows         scroll a line
-  ctrl+d ctrl+u       half a screen
-  g G                 top, bottom
-  [ ]                 previous, next heading
-  / n N               search, next match, previous match
-  y                   copy the markdown
-  e                   edit the file in $VISUAL or $EDITOR, and draw what you saved
-  ?                   every key
-  q                   quit
 `
 
 func main() {
@@ -51,16 +50,16 @@ func main() {
 	err := flags.Parse(os.Args[1:])
 	switch {
 	case errors.Is(err, flag.ErrHelp):
-		fmt.Print(usage)
+		fmt.Print(usage())
 		return
 	case err != nil:
-		fmt.Fprintf(os.Stderr, "read-markdown: %v\n\n%s", err, usage)
+		fmt.Fprintf(os.Stderr, "read-markdown: %v\n\n%s", err, usage())
 		os.Exit(2)
 	case *version:
 		fmt.Println("read-markdown", builtVersion())
 		return
 	case flags.NArg() > 1:
-		fmt.Fprintf(os.Stderr, "read-markdown: takes one file, given %d\n\n%s", flags.NArg(), usage)
+		fmt.Fprintf(os.Stderr, "read-markdown: takes one file, given %d\n\n%s", flags.NArg(), usage())
 		os.Exit(2)
 	case *width < 1:
 		fmt.Fprintf(os.Stderr, "read-markdown: --width must be at least 1, given %d\n", *width)
