@@ -354,6 +354,14 @@ type (
 	}
 )
 
+// showingTabMsg is a message of this package's own that only the tab showing acts on. Tabs hands
+// one to that tab alone, and a Model never passes one to its board.
+type showingTabMsg interface{ forShowingTab() }
+
+func (tickMsg) forShowingTab()      {}
+func (refreshedMsg) forShowingTab() {}
+func (beatMsg) forShowingTab()      {}
+
 // beat is one of the clocks a Model runs only while its tab shows. Each waits out one beat at a
 // time, and a hide stops every one.
 type beat int
@@ -615,6 +623,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:
 		return m.pointedAt(m.selecting.mouse(msg.(tea.MouseMsg), time.Now(), func(x, y int) columns { return m.regionOnScreen(x, y, 0) }), 0)
 	default:
+		if _, ours := msg.(showingTabMsg); ours {
+			return nil
+		}
 		return m.receive(msg)
 	}
 	return nil

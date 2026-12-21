@@ -205,8 +205,8 @@ func (t *Tabs) Init() tea.Cmd {
 }
 
 // Update is Bubble Tea's. A size goes to every tab, and so does any message this package does
-// not own, which is a ReceivingBoard's. A key, a paste and the clocks go to the tab showing.
-// A message that changed what RemembersDisplayIn keeps writes it.
+// not own, which is a ReceivingBoard's. A key, a paste, a wheel and each showingTabMsg go to the
+// tab showing. A message that changed what RemembersDisplayIn keeps writes it.
 func (t *Tabs) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := t.update(msg)
 	return t, tea.Batch(cmd, t.memory.written(t.active()))
@@ -220,7 +220,7 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 			model.Update(msg)
 		}
 		return nil
-	case tickMsg, refreshedMsg, beatMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
+	case showingTabMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
 		_, cmd := t.active().Update(msg)
 		return cmd
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:
