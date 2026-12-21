@@ -220,7 +220,7 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 			model.Update(msg)
 		}
 		return nil
-	case tickMsg, refreshedMsg, moveMsg, spinMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
+	case tickMsg, refreshedMsg, beatMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
 		_, cmd := t.active().Update(msg)
 		return cmd
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:

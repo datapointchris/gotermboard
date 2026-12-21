@@ -230,13 +230,12 @@ type Model struct {
 	footerDrawn int
 	// reading is the full-screen Reader over the board, while one is open.
 	reading *Reader
-	// moveClock numbers the strip's clock. A hide moves it on, so a beat sent before the hide
-	// is dropped. moving says a beat is on its way.
-	moveClock int
-	moving    bool
-	// spinning says the spinner's next beat is on its way, and spinAt is the drawing it shows.
-	spinning bool
-	spinAt   int
+	// beatClock numbers the run of every beat's clock. A hide moves it on, so a beat sent before
+	// the hide is dropped. waiting says which clocks have a beat on its way.
+	beatClock int
+	waiting   [beats]bool
+	// spinAt is the spinner's drawing.
+	spinAt int
 	// underStrip is what the last draw put under the strip, and stripOnly says the next draw
 	// keeps it, because only a move came in since.
 	underStrip []string
@@ -346,18 +345,25 @@ func OnceSize(fallbackWidth, fallbackHeight int) (width, height int) {
 type (
 	tickMsg      time.Time
 	refreshedMsg struct{}
-	// moveMsg is one beat of the strip's clock, for the model that started it.
-	moveMsg struct {
+	// beatMsg is one beat of one of a model's clocks, for the model that started it.
+	beatMsg struct {
 		model *Model
 		clock int
+		beat  beat
 		at    time.Time
 	}
-	// spinMsg is one beat of the spinner beside a busy board's work, for the model that started
-	// it, on the strip's clock, which a hide moves on.
-	spinMsg struct {
-		model *Model
-		clock int
-	}
+)
+
+// beat is one of the clocks a Model runs only while its tab shows. Each waits out one beat at a
+// time, and a hide stops every one.
+type beat int
+
+const (
+	// stripBeat redraws a MovingBoard's strip.
+	stripBeat beat = iota
+	// spinBeat turns the spinner beside a busy board's work.
+	spinBeat
+	beats
 )
 
 // spinner is the drawings the footer turns through beside work under way, each one cell wide.
@@ -397,9 +403,29 @@ func (m *Model) reveal(now time.Time) tea.Cmd {
 // hide stops what runs only while the tab shows. A read under way runs to its end. A jump's
 // search ends, so a return later never moves the cursor under the reader.
 func (m *Model) hide() {
-	m.hidden, m.moving, m.spinning = true, false, false
-	m.moveClock++
+	m.hidden, m.waiting = true, [beats]bool{}
+	m.beatClock++
 	m.seeking = nil
+}
+
+// after waits out one beat of b's clock, every long.
+func (m *Model) after(b beat, every time.Duration) tea.Cmd {
+	m.waiting[b] = true
+	clock := m.beatClock
+	return tea.Tick(every, func(at time.Time) tea.Msg { return beatMsg{model: m, clock: clock, beat: b, at: at} })
+}
+
+// beaten is one beat of a clock this model started in its current run.
+func (m *Model) beaten(msg beatMsg) tea.Cmd {
+	m.waiting[msg.beat] = false
+	switch msg.beat {
+	case stripBeat:
+		return m.moved(msg.at)
+	case spinBeat:
+		m.stripOnly = false
+		m.spinAt = (m.spinAt + 1) % len(spinner)
+	}
+	return nil
 }
 
 func (m *Model) underWay() string {
@@ -412,34 +438,29 @@ func (m *Model) underWay() string {
 // nextSpin waits out one drawing of the spinner, while the board has work under way and the
 // footer shows.
 func (m *Model) nextSpin() tea.Cmd {
-	if m.hidden || m.spinning || m.reading != nil || m.underWay() == "" {
+	if m.hidden || m.waiting[spinBeat] || m.reading != nil || m.underWay() == "" {
 		return nil
 	}
-	m.spinning = true
-	clock := m.moveClock
-	return tea.Tick(SpinEvery, func(time.Time) tea.Msg { return spinMsg{model: m, clock: clock} })
+	return m.after(spinBeat, SpinEvery)
 }
 
 // nextMove waits out one drawing of the strip, where the board asks for one and nothing
 // else is waiting.
 func (m *Model) nextMove() tea.Cmd {
 	board, ok := m.board.(MovingBoard)
-	if !ok || m.hidden || m.moving || m.reading != nil {
+	if !ok || m.hidden || m.waiting[stripBeat] || m.reading != nil {
 		return nil
 	}
 	every := board.MoveEvery()
 	if every <= 0 {
 		return nil
 	}
-	m.moving = true
-	clock := m.moveClock
-	return tea.Tick(every, func(at time.Time) tea.Msg { return moveMsg{model: m, clock: clock, at: at} })
+	return m.after(stripBeat, every)
 }
 
 // moved draws the strip at this beat and leaves the table as it stands. A reader over the
 // board ends the clock, and the key that closes it starts another.
 func (m *Model) moved(at time.Time) tea.Cmd {
-	m.moving = false
 	if m.reading != nil {
 		return nil
 	}
@@ -544,14 +565,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		now := time.Time(msg)
 		m.rebuildKeeping(now, true)
 		return tea.Batch(tick(), m.dueReads(now), m.nextMove())
-	case moveMsg:
-		if msg.model == m && msg.clock == m.moveClock {
-			return m.moved(msg.at)
-		}
-	case spinMsg:
-		if msg.model == m && msg.clock == m.moveClock {
-			m.spinning, m.stripOnly = false, false
-			m.spinAt = (m.spinAt + 1) % len(spinner)
+	case beatMsg:
+		if msg.model == m && msg.clock == m.beatClock {
+			return m.beaten(msg)
 		}
 	case refreshedMsg:
 		m.rebuildKeeping(time.Now(), true)

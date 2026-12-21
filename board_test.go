@@ -1103,7 +1103,7 @@ func TestABusyBoardsWorkSpinsOnTheFooterThroughAKeyAndItsTabHearsTheEndWhileHidd
 	if got := tabs.View().Content; !strings.Contains(got, spinner[0]+" merging #12") {
 		t.Errorf("the work under way should show after a spinner through a key:\n%s", got)
 	}
-	tabs.Update(spinMsg{model: shown, clock: shown.moveClock})
+	tabs.Update(beatMsg{model: shown, clock: shown.beatClock, beat: spinBeat})
 	if got := tabs.View().Content; !strings.Contains(got, spinner[1]+" merging #12") {
 		t.Errorf("a beat should turn the spinner:\n%s", got)
 	}
@@ -1467,7 +1467,7 @@ func TestAMovingStripRedrawsAloneAndOnlyWhileItsTabShows(t *testing.T) {
 	}
 	tabs.View()
 	frames, documents := moving.frames, moving.documents
-	beat := moveMsg{model: shown, clock: shown.moveClock, at: time.Now()}
+	beat := beatMsg{model: shown, clock: shown.beatClock, beat: stripBeat, at: time.Now()}
 	if _, next := tabs.Update(beat); next == nil {
 		t.Error("a beat should wait out the next")
 	}
@@ -1481,9 +1481,9 @@ func TestAMovingStripRedrawsAloneAndOnlyWhileItsTabShows(t *testing.T) {
 	press(tabs, tabKey)
 	beats := moving.beats
 	tabs.Update(beat)
-	tabs.Update(moveMsg{model: shown, clock: shown.moveClock, at: time.Now()})
+	tabs.Update(beatMsg{model: shown, clock: shown.beatClock, beat: stripBeat, at: time.Now()})
 	tabs.View()
-	if moving.beats != beats || shown.moving {
+	if moving.beats != beats || shown.waiting[stripBeat] {
 		t.Errorf("a hidden tab's strip moved %d times", moving.beats-beats)
 	}
 }

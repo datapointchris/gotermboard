@@ -120,7 +120,7 @@ func BenchmarkRedraw(b *testing.B) {
 		},
 		{name: "tickNew", step: func(m *Model, _ *logBoard, _ int) { m.Update(tickMsg(time.Now())) }},
 		{name: "beat", step: func(m *Model, _ *logBoard, _ int) {
-			m.Update(moveMsg{model: m, clock: m.moveClock, at: time.Now()})
+			m.Update(beatMsg{model: m, clock: m.beatClock, beat: stripBeat, at: time.Now()})
 		}},
 		{name: "unhandled", step: func(m *Model, _ *logBoard, _ int) { m.Update(struct{}{}) }},
 		{name: "resize", step: func(m *Model, _ *logBoard, i int) {
