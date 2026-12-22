@@ -12,10 +12,10 @@ import (
 
 // TestTheFastMeasuresEqualAnsi holds textWidth and cut to the ansi package: on every glyph narrow
 // names, alone and beside others, and on random strings of colors, ASCII, the glyphs a board draws,
-// wide text, emoji and joiners. FAST_MEASURE_CHECK sets how many random strings it tries.
+// wide text, emoji and joiners. GOTERMBOARD_FAST_MEASURE_CHECK sets how many random strings it tries.
 func TestTheFastMeasuresEqualAnsi(t *testing.T) {
 	tries := 20000
-	if n, err := strconv.Atoi(os.Getenv("FAST_MEASURE_CHECK")); err == nil && n > 1 {
+	if n, err := strconv.Atoi(os.Getenv("GOTERMBOARD_FAST_MEASURE_CHECK")); err == nil && n > 1 {
 		tries = n
 	}
 	parts := []string{

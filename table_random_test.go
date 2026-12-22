@@ -350,7 +350,7 @@ func randomStep(m *Model, b *randomBoard, keys []string, rng *rand.Rand, at time
 }
 
 func randomBoards(fallback int) int {
-	if n, err := strconv.Atoi(os.Getenv("RANDOM_BOARDS")); err == nil {
+	if n, err := strconv.Atoi(os.Getenv("GOTERMBOARD_RANDOM_BOARDS")); err == nil {
 		return n
 	}
 	return fallback
