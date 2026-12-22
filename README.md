@@ -259,7 +259,7 @@ file that will not load at start leaves those 16 too, and the footer says why.
   restart. A file that will not load keeps the colors on screen. The program's `Init` starts
   the wait, so a model wrapping `Tabs` calls its `Init` and hands it the messages it does not
   handle itself.
-- **A test that draws a board sets `TUI_THEME_FILE` to a path that does not exist**, so it
+- **A test that draws a board sets `THEME_TUI_FILE` to a path that does not exist**, so it
   draws the built-in theme whatever file the machine running it has.
 
 ## One line says how the reads stand
