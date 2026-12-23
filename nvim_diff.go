@@ -316,8 +316,12 @@ func listening(socket string) bool {
 	return true
 }
 
-// vimQuoted is text as a single-quoted Vim string.
-func vimQuoted(text string) string { return "'" + strings.ReplaceAll(text, "'", "''") + "'" }
+// vimQuoted is text as a Vim string expression on one line: single-quoted, with each newline
+// joined in as "\n". nvim sources a script line by line, so a newline inside the quotes would end
+// the string there and run the text after it as a command of its own.
+func vimQuoted(text string) string {
+	return "'" + strings.NewReplacer("'", "''", "\n", `' .. "\n" .. '`).Replace(text) + "'"
+}
 
 // nameWindow names the tmux window the board runs in, and returns what puts its own name back. A
 // rename turns automatic-rename off, so a window tmux named gets tmux's naming back.
