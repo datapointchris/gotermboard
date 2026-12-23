@@ -1765,7 +1765,7 @@ func (m *Model) panelWidth() int {
 
 func (m *Model) tableWidth() int {
 	if p := m.panelWidth(); p > 0 {
-		return m.width - p - 3
+		return m.width - p - textWidth(panelSeparator)
 	}
 	return m.width
 }
