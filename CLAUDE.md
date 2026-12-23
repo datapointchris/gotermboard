@@ -26,8 +26,9 @@ set in one place.
   `OpenWindowBehind` and the nvim diff handover's `NameWindow` reach tmux only through it, and
   it holds `windowTimeout`.
 - **`handOver` runs every program that takes the terminal.** A caller passes `HandOver` the
-  command, and `EditorCommand` and `NvimDiffHandover.Command` build the `*exec.Cmd` it is
-  handed. `OpenClaudeSession` hands its own command to `handOver` outside tmux.
+  command. `usereditor.Command` and `NvimDiffHandover.Command` build the `*exec.Cmd` it is handed,
+  and a program that draws no board runs `usereditor.Command` itself. `OpenClaudeSession` hands its
+  own command to `handOver` outside tmux.
 
 `exec.LookPath` only looks a program up, so it may be called anywhere.
 

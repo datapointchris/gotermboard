@@ -536,7 +536,9 @@ column at each side, and keeps the same words at the top through a resize. `j` a
 and `/` searches with `n` and `N`. A query with no capital in it ignores case. `y` copies
 `CopyText`, or the text as drawn, over OSC 52. `e` opens `EditFile` in `$VISUAL` or `$EDITOR`
 and lays the text out again after, or shows the last line the editor wrote to stderr where it
-failed. `EditorCommand(ctx, path)` is that editor on any file, for a board's own key to hand over, and `EditorArgs(path)` is its words.
+failed. `EditorCommand(ctx, path)` is that editor on any file, for a board's own key to hand over,
+and `EditorArgs(path)` is its words. A command that opens an editor and draws no board calls
+`usereditor.Command`, which imports nothing that draws.
 
 Its top line names where the text sits: the groups the table's band would name over the row that
 opened it, its title, then each heading still open above the top row. A heading joins once its own

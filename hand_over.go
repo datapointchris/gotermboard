@@ -16,26 +16,17 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/datapointchris/gotermboard/usereditor"
 )
 
-// EditorArgs is the user's editor on path: $VISUAL, then $EDITOR, then vi, split on
-// spaces, so EDITOR="code --wait" works.
-func EditorArgs(path string) []string {
-	command := []string{"vi"}
-	for _, variable := range []string{"VISUAL", "EDITOR"} {
-		if configured := strings.Fields(os.Getenv(variable)); len(configured) > 0 {
-			command = configured
-			break
-		}
-	}
-	return append(command, path)
-}
+// EditorArgs is usereditor.Args: the user's editor on path.
+func EditorArgs(path string) []string { return usereditor.Args(path) }
 
-// EditorCommand runs EditorArgs. A board's key hands it the terminal with Model.HandOver, as
-// the Reader's e does. An editor waits on a person, so ctx is usually context.Background().
+// EditorCommand is usereditor.Command. A board's key hands it the terminal with Model.HandOver,
+// as the Reader's e does.
 func EditorCommand(ctx context.Context, path string) *exec.Cmd {
-	args := EditorArgs(path)
-	return exec.CommandContext(ctx, args[0], args[1:]...)
+	return usereditor.Command(ctx, path)
 }
 
 // HandedBack is what a program Model.HandOver gave the terminal to sends once it exits. Only
