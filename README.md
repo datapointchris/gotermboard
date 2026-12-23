@@ -354,10 +354,12 @@ look.
   takes none of the spread, so a group of untitled counts stays together. Where rows set
   `WrapLast`, `CutLast` or `Cut`, the last column keeps the slack instead. `Rules` puts the
   column titles on a line of their own with a rule under it, and a rule over the footer.
-  Both rules span the table's width. `BoldCursor` draws the cursor's row bold over the
-  theme's selection, across every line the row draws. `NoRowChevrons` leaves each row's
-  chevron cell blank. `NoSidePanel` gives the table the whole width at any size and unbinds
-  `p`, for a board whose rows open in place, where the panel would only repeat the open row.
+  The rule under the titles spans the table's width. The footer's rule spans the screen
+  inside its margin, side panel included, and `FooterPanel`'s border stands in for it while
+  that panel draws. `BoldCursor` draws the cursor's row bold over the theme's selection,
+  across every line the row draws. `NoRowChevrons` leaves each row's chevron cell blank.
+  `NoSidePanel` gives the table the whole width at any size and unbinds `p`, for a board
+  whose rows open in place, where the panel would only repeat the open row.
   `FooterPanel` draws an open question, and what the last key said, in a bordered panel, so
   a footer of several lines never reads as more of the table. Under a rule in that panel go
   the question's choices, its typed line or its box.
