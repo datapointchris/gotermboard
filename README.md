@@ -831,9 +831,11 @@ is set, so a board can say that nothing was done. Until one of them every key go
 ```
 
 The question draws in bold as written, so its own punctuation ends it. It wraps rather than being
-cut, and so does what `Say` puts on the footer. Each stops at a few lines, the last ending in `…`
-where more was left. The typed answer wraps at its spaces as it grows, each further line indented
-under the first. So a long note reads whole while the table stays above it. The answer takes at
+cut, and so does what `Say` puts on the footer. The question's text takes the room that its answer
+and a line of its `Listing` leave, and ends in `…` where more was left. What `Say` puts there stops
+at a few lines. Where more was left, the last ends in `… ctrl+o reads it whole`, and `ctrl+o` opens
+all of it on a `Reader`. The typed answer wraps at its spaces as it grows, each further line
+indented under the first. So a long note reads whole while the table stays above it. The answer takes at
 most a third of the screen. Past that it shows its last lines, the first opening on `…`, so the
 end and the cursor stay on the screen. The filter and the reader's search stay one line, cut from
 the left. When a key or a paste grows the footer, the cursor's row stays in view. The answer runs after the question closes, so it can `Say` what it did, ask another question,
