@@ -148,8 +148,8 @@ const (
 	// awaitingStart is a cursor the board put on its starting line while its reads land. The
 	// frame's StartAt still takes it the first time that key shows.
 	awaitingStart
-	// settled is a cursor on the frame's StartAt, one MoveCursorTo put, or one waiting when a key
-	// was pressed on the table or every read landed. No later StartAt moves it.
+	// settled is a cursor on the frame's StartAt, one that MoveCursorTo or a click moved, or one
+	// waiting when a key was pressed on the table or every read landed. No later StartAt moves it.
 	settled
 )
 
