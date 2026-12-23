@@ -872,7 +872,8 @@ time it ends, so a board switches on its own types.
 
 A board implementing `BusyBoard` names its work under way from `UnderWay()`. The footer draws it
 after a spinner, above what the last key did, and a key does not clear it. The spinner turns only
-while the tab shows and nothing is open over the board.
+while the tab shows and no `Reader` is open over the board. It keeps turning under the `?` overlay
+and an open question, because the footer still shows there.
 
 ```go
 func (b *board) merge(m *gotermboard.Model) tea.Cmd {
