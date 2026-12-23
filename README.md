@@ -496,10 +496,11 @@ to the fold.
 
 `Z` (`RawRowsKey`) shows the raw rows, and folds them again. The strip's first line ends in
 `· rows folded` or `· raw rows`, and its own words give way at the screen's edge so those stay
-whole. The footer names `Z raw rows` or `Z fold rows`, and only on a frame holding a fold. A
-filter or a lock holds every fold open on the rows it keeps, as it holds a group. A lock or a
-jump finds a fold through its rows, and a jump opens the fold. A frame with no `FoldRow` folds no
-row, whatever its rows' `Fold` keys.
+whole. `Z` acts only on a frame holding a fold. There the footer names `Z raw rows` or
+`Z fold rows` on a screen with no header, and under a header `?` lists `Z` instead. A filter or a
+lock holds every fold open on the rows it keeps, as it holds a group. A lock or a jump finds a fold
+through its rows, and a jump opens the fold. A frame with no `FoldRow` folds no row, whatever its
+rows' `Fold` keys.
 
 ## A filter can reach past what shows
 
