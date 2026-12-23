@@ -761,10 +761,12 @@ answers how to move, scroll, jump, open a row, show the keys and quit.
 host's keys hiding the universal one while it applies. `RunKey` runs a pressed key from those
 rows, and `FooterHints` is their footer's words in order. The universal rows carry no footer
 words, apart from `J/K scroll` over open text, because every board binds them and `?` lists them.
-`Leads` puts a row's words ahead of every other's, while its key keeps its layer's precedence.
+`Goes` marks a key that leaves the screen for another place. A footer that shows the key puts its
+words ahead of every other's, while the key keeps its layer's precedence. When a `Model` draws a
+header, it names the key on the header's go line instead of the footer.
 `Count` gives a number after the words where it counts more than one. `FooterHintsFor(host,
-rows)` is the footer's words with those counts, and a `Model` draws its footer through it.
-`BySection` puts them under their
+rows)` is the footer's words with those counts, worded as a `Model`'s own footer words them.
+`BySection` puts the rows under their
 `Section`, each where its first row stands, for an overlay that heads them. A `Model`'s overlay
 lists its rows in one run.
 
