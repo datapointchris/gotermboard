@@ -772,7 +772,7 @@ lists its rows in one run.
 
 ## `floortest.Check` fails a program whose own key hides a shared one
 
-`floortest` holds a program to five keys that every board shares, as `testing/fstest.TestFS` holds
+`floortest` holds a program to the keys that every board shares, as `testing/fstest.TestFS` holds
 a file system to `fs.FS`. A program's test builds its model as the program does, sizes it, delivers
 what its `Init` reads, then calls the check:
 
