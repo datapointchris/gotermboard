@@ -245,7 +245,8 @@ file that will not load at start leaves those 16 too, and the footer says why.
   or reversed without a file, so a match inside a code span still stands out.
 - **A cell draws in the role its `Role` names, with its `Code` laid over that as attributes**,
   wherever a board, its tabs or a reader draws it. A marked row's first cell draws in
-  `MarkCode` instead. The `markdown` package names one for every cell, and its code takes the
+  `MarkCode` instead. The `markdown` package names one for each cell it colors. Plain prose names
+  none, so it draws in the terminal's own text color. Code in a fence takes the
   nvim-treesitter capture closest to each token, under `syntax`, so a theme file made from an
   editor's colors reaches it. A name the file lacks falls back to the wider one, so
   `syntax.type.builtin` draws as `syntax.type`. Code that no capture covers, such as a shell
