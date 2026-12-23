@@ -124,9 +124,10 @@ The package gives no kind a meaning. A board implementing `EntityBoard` names th
 shows, so `t` on a row naming one goes to that tab, pushing the tab it left. Where what a row
 names goes to more than one place, `t` lists them by number and goes to the one typed.
 
-- **`t` and `i` go on the header's go line, each with how many places it would go where there are
-  several**, as `t go to (3)`. With no header they lead the footer, so a narrow footer never cuts
-  them first.
+- **`t` and `i` go on the header's go line, each with where it leads.** `t` names the one place
+  and thing, as `t orders: customer Acme`, or reads `t one of 3 places` where there are several.
+  `i` names the page and each thing it opens on. With no header they lead the footer, so a narrow
+  footer never cuts them first. There each gives a count where it has several, as `t go to (3)`.
 - **`EntityLabeler` lets a board name each thing in the numbered list**, such as a session by
   its title, with the id dim after it. Without it, the list reads the kind and the id.
 - **A tab's `Purpose` opens its `?` overlay.** It is one sentence saying what the tab answers.
