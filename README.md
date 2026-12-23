@@ -893,7 +893,7 @@ func (b *board) Receive(m *gotermboard.Model, msg tea.Msg) tea.Cmd {
 }
 ```
 
-## A key's write runs off the loop, one at a time, and quitting waits for it
+## A key's write runs off the loop, one at a time, and `Await` holds the exit for it
 
 `keywrites.Writes` is a board's queue of the writes its keys start. `Start` queues a `Write` and
 returns the drain that runs the queue, or nil where one already runs, so the next key never waits.
@@ -904,8 +904,11 @@ A write's `Row` stays pending from its key until a read that began after the wri
 where `ok` is false. Otherwise `p.Refusal()` is what the key says instead of acting. A refused
 write keeps its row with its error. Its `Refusal()` is empty, so that row takes its next key.
 `Line` is the strip's line about the writes, and `SayEnded` puts the newest answer on the
-footer as a frame is built. Quitting calls `Await`, so the program never exits under a write half
-sent.
+footer as a frame is built.
+
+The table's `q` does not wait for a write. So the program calls `Await` once its Bubble Tea program
+returns, and exits after that. If it skips the call, it can exit under a write half sent, or before
+one still queued has run.
 
 ```go
 func (b *board) place(m *gotermboard.Model, key string) tea.Cmd {

@@ -1,7 +1,8 @@
 // Package keywrites runs the writes a tab's keys start: off the screen's loop, queued in the order
 // the keys started them and run one at a time, on the strip while they run and on the footer once
-// each ends, and awaited by quitting. It keeps each row a write is pending on until a read begun
-// after the write shows it, so a tab refuses a second key on that row.
+// each ends. The program calls Await before it exits, because quitting the screen waits for none of
+// them. Writes keeps each row a write is pending on until a read begun after the write shows it, so
+// a tab refuses a second key on that row.
 package keywrites
 
 import (
@@ -211,8 +212,9 @@ func (w *Writes) Writing() bool {
 
 // Await waits for every write running or queued to end, then answers how each ended, in order.
 // announce hears what it waits for before the wait starts, in the same step that finds them, so no
-// write ends unheard between the two. Nothing under way returns nil and announces nothing. Quitting
-// calls it, so the process never exits under a write half done or one a key queued and nothing ran.
+// write ends unheard between the two. Nothing under way returns nil and announces nothing. The
+// program calls it once its Bubble Tea program returns, because nothing in this module does. Without
+// the call, the process can exit under a write half done or one a key queued and nothing ran.
 func (w *Writes) Await(announce func(doing []string)) []Ended {
 	w.mu.Lock()
 	doing := w.underWay()
