@@ -900,9 +900,10 @@ returns the drain that runs the queue, or nil where one already runs, so the nex
 Writes run one at a time, in the order the keys started them, and one read follows the drain.
 
 A write's `Row` stays pending from its key until a read that began after the write ended lands.
-`Settle(readFrom)` lets those rows go, and `Pending(row).Refusal()` is what a key on a pending row
-says instead of acting. A refused write keeps its row with its error, and that row takes its next
-key. `Line` is the strip's line about the writes, and `SayEnded` puts the newest answer on the
+`Settle(readFrom)` lets those rows go. A key reads its row with `p, ok := Pending(row)`, and acts
+where `ok` is false. Otherwise `p.Refusal()` is what the key says instead of acting. A refused
+write keeps its row with its error. Its `Refusal()` is empty, so that row takes its next key.
+`Line` is the strip's line about the writes, and `SayEnded` puts the newest answer on the
 footer as a frame is built. Quitting calls `Await`, so the program never exits under a write half
 sent.
 
