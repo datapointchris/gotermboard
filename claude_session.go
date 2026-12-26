@@ -91,7 +91,7 @@ func OpenClaudeSession(session ClaudeSession) tea.Cmd {
 		return func() tea.Msg { return outcome }
 	}
 	argv := []string{"claude", session.brief()}
-	if os.Getenv("TMUX") != "" {
+	if insideTmux() {
 		if len(session.Env) > 0 {
 			argv = slices.Concat([]string{"env"}, session.Env, argv)
 		}

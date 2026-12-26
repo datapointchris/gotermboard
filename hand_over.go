@@ -191,6 +191,10 @@ func tmux(args ...string) ([]byte, error) {
 	return out, nil
 }
 
+// insideTmux is whether the program runs inside a tmux client, which sets TMUX for every
+// program it starts. It is the one test of that the package makes.
+func insideTmux() bool { return os.Getenv("TMUX") != "" }
+
 // OpenWindow runs argv in a new tmux window named name, in dir where dir is not empty. tmux
 // makes the window current, and the board keeps running in its own. tmux runs several
 // arguments with no shell, so none needs quoting, and runs a lone one through its
@@ -215,7 +219,7 @@ func openWindow(name, dir string, argv []string, behind bool, needs []string) er
 	if len(argv) == 0 {
 		return fmt.Errorf("nothing to run in a tmux window named %s", name)
 	}
-	if os.Getenv("TMUX") == "" {
+	if !insideTmux() {
 		return fmt.Errorf("%s opens in a tmux window, and %s is not running inside tmux", name, filepath.Base(os.Args[0]))
 	}
 	programs := append([]string{"tmux"}, needs...)

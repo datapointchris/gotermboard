@@ -327,7 +327,7 @@ func vimQuoted(text string) string {
 // rename turns automatic-rename off, so a window tmux named gets tmux's naming back.
 func nameWindow(name string) (restore func()) {
 	pane := os.Getenv("TMUX_PANE")
-	if os.Getenv("TMUX") == "" || pane == "" {
+	if !insideTmux() || pane == "" {
 		return func() {}
 	}
 	out, err := tmux("display-message", "-p", "-t", pane, "#{window_name}\t#{automatic-rename}")

@@ -24,7 +24,8 @@ set in one place.
 
 - **`tmux` in `hand_over.go` runs every tmux call the library makes itself.** `OpenWindow`,
   `OpenWindowBehind` and the nvim diff handover's `NameWindow` reach tmux only through it, and
-  it holds `windowTimeout`.
+  it holds `windowTimeout`. `insideTmux` beside it is the one test of whether the program runs
+  inside tmux, and `openWindow`, `nameWindow` and `OpenClaudeSession` each ask it.
 - **`handOver` runs every program that takes the terminal.** A caller passes `HandOver` the
   command. `usereditor.Command` and `NvimDiffHandover.Command` build the `*exec.Cmd` it is handed,
   and a program that draws no board runs `usereditor.Command` itself. `OpenClaudeSession` hands its
