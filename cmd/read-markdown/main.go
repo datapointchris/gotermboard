@@ -61,6 +61,9 @@ func main() {
 	case flags.NArg() > 1:
 		fmt.Fprintf(os.Stderr, "read-markdown: takes one file, given %d\n\n%s", flags.NArg(), usage())
 		os.Exit(2)
+	case (flags.Arg(0) == "" || flags.Arg(0) == "-") && term.IsTerminal(int(os.Stdin.Fd())):
+		fmt.Fprintf(os.Stderr, "read-markdown: no file named and nothing piped in. Name a file, as in read-markdown README.md, or pipe markdown in, as in cat README.md | read-markdown\n\n%s", usage())
+		os.Exit(2)
 	case *width < 1:
 		fmt.Fprintf(os.Stderr, "read-markdown: --width must be at least 1, given %d\n", *width)
 		os.Exit(2)
@@ -98,9 +101,6 @@ func run(path string, width int) error {
 
 func read(path string) (title, source string, err error) {
 	if path == "" || path == "-" {
-		if term.IsTerminal(int(os.Stdin.Fd())) {
-			return "", "", errors.New("no file named and nothing piped in")
-		}
 		content, err := io.ReadAll(os.Stdin)
 		return "standard input", string(content), err
 	}
