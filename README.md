@@ -115,6 +115,8 @@ breadcrumb navigation, as k9s draws over each resource it drills into.
 - **Under a header, the footer names the board's own keys for the row, then `? every key`.** The
   table's and the tabs' keys act the same on every screen, so `?` lists them. The go line already
   names each key that `Goes`, so the footer leaves those out.
+- **`HeaderHidden` on a frame drops the where and about lines.** The tab line already names the
+  tab. So a screen short of rows can take both lines back. The go line still draws.
 
 ## A row jumps to the tab that shows what it names, and esc comes back
 
@@ -689,6 +691,11 @@ frame.Charts = func(width, height int) []gotermboard.Line {
 
 A row's `Panel` takes a chart the same way, at the panel's width: `chart.Document(week, 12)`. The
 charts are laid out once a frame, so a moving strip's beat leaves them as they stand.
+
+`Frame.ChartsOverColumns` is handed each table column's starting cell, beside the size. A chart
+can then start a block at a column, so the block lines up with the rows under it. The table's
+widths follow what shows, so opening a group with a longer name or the side panel moves them. The
+model then lays the charts out again over the new starts.
 
 ## A printed table lines up colored cells by the width each prints at
 
