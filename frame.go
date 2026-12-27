@@ -523,13 +523,21 @@ type Frame struct {
 	// About says in a sentence what the screen shows, on the header's second line. Empty uses the
 	// tab's Purpose.
 	About string
-	Strip []Line
+	// HeaderHidden leaves the header's where and about lines out, for a screen whose tab line
+	// already names it. The line of keys that Go still draws.
+	HeaderHidden bool
+	Strip        []Line
 	// Charts is drawn under the strip at the screen's width, for what has to be laid out at the
 	// width it gets, as a chart is. It is handed the screen's height too, so a board can keep it to
 	// a share of a short screen. A moving strip leaves it as the frame drew it.
-	Charts  func(width, height int) []Line
-	Columns []Column
-	Groups  []Group
+	Charts func(width, height int) []Line
+	// ChartsOverColumns is Charts handed the cell at which each of the table's columns starts
+	// too, so a chart can line up with the columns under it. It is laid out again whenever the
+	// columns move, as opening a group with a longer name moves them. Where both are set, it
+	// draws and Charts does not.
+	ChartsOverColumns func(width, height int, columnStarts []int) []Line
+	Columns           []Column
+	Groups            []Group
 	// SymbolWidth reserves this many cells for each row's Symbol, so a row with none, or with a
 	// narrower one, starts its first cell where the rest do. A board whose Symbol marks only some
 	// rows, such as the failed ones, sets it to its glyph's width. Zero keeps each row's own. It

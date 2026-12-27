@@ -27,8 +27,11 @@ func (m *Model) header() []Line {
 	if m.tabName == "" && len(m.frame.Where) == 0 {
 		return nil
 	}
-	lines := []Line{m.whereLine()}
-	if about := m.frame.About; about != "" || m.purpose != "" {
+	var lines []Line
+	if !m.frame.HeaderHidden {
+		lines = append(lines, m.whereLine())
+	}
+	if about := m.frame.About; !m.frame.HeaderHidden && (about != "" || m.purpose != "") {
 		if about == "" {
 			about = m.purpose
 		}

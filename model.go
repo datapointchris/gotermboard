@@ -249,6 +249,9 @@ type Model struct {
 	// charts is the frame's Charts laid out at the screen's size. Each draw paints them, so a
 	// reload recolors them as it does the rest.
 	charts []Line
+	// chartsOver is the column starts the charts were last laid out over, where the frame sets
+	// ChartsOverColumns.
+	chartsOver []int
 }
 
 // NewModel is a model reading board, sized until the terminal says otherwise. It draws in
@@ -484,9 +487,30 @@ func (m *Model) moved(at time.Time) tea.Cmd {
 
 // layOutCharts lays the frame's Charts out at the screen's size, so a beat of the strip reuses them.
 func (m *Model) layOutCharts() {
-	m.charts = nil
-	if m.frame.Charts != nil {
+	m.charts, m.chartsOver = nil, nil
+	switch {
+	case m.frame.ChartsOverColumns != nil:
+		m.chartsOver = m.columnStarts()
+		m.charts = m.frame.ChartsOverColumns(m.width, m.height, slices.Clone(m.chartsOver))
+	case m.frame.Charts != nil:
 		m.charts = m.frame.Charts(m.width, m.height)
+	}
+}
+
+// columnStarts is the cell at which each of the table's columns starts, as its titles draw.
+func (m *Model) columnStarts() []int {
+	k := m.kept()
+	starts := make([]int, len(k.widths))
+	for i := range starts {
+		starts[i] = start(k.columns, k.widths, i)
+	}
+	return starts
+}
+
+// chartsFollowColumns lays the charts out again where the table's columns moved since.
+func (m *Model) chartsFollowColumns() {
+	if m.frame.ChartsOverColumns != nil && !slices.Equal(m.chartsOver, m.columnStarts()) {
+		m.layOutCharts()
 	}
 }
 
@@ -1871,6 +1895,7 @@ func (m *Model) inside() string {
 		return m.reading.screen()
 	}
 	if !m.stripOnly || m.underStrip == nil {
+		m.chartsFollowColumns()
 		footer := m.footer()
 		m.footerDrawn = len(footer)
 		m.underStrip = m.drawUnderStrip(m.heightsOver(len(footer)).body, footer)
