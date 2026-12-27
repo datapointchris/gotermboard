@@ -2,22 +2,22 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:gotermboard:nvim-diff-threads:v1",
   "title": "The review threads beside a diff in nvim",
-  "description": "The file PRS_DIFF_THREADS names in the nvim gotermboard's NvimDiff hands the terminal to. NvimDiffHandover.Ended removes it once nvim exits. A pull request's diff carries slug, number, url, base and head. A session's diff has no pull request, so it carries sessions instead.",
+  "description": "The file PRS_DIFF_THREADS names in the nvim gotermboard's NvimDiff hands the terminal to. NvimDiffHandover.Ended removes it once nvim exits. A pull request's diff carries slug, number, url, base and head. A session's diff has no pull request, so it carries sessions instead. A commit's diff carries base and head alone.",
   "type": "object",
   "additionalProperties": false,
   "required": ["diff", "title", "threads_read", "threads", "threads_left_out"],
   "properties": {
-    "diff": {"description": "Which diff opened. whole runs three-dot from where a pull request's branch left its base branch. since_review runs from the commit the newest review read to the head. session is the commits sessions made, a tab per repo.", "enum": ["whole", "since_review", "session"]},
+    "diff": {"description": "Which diff opened. whole runs three-dot from where a pull request's branch left its base branch. since_review runs from the commit the newest review read to the head. session is the commits sessions made, a tab per repo. commit is one commit against its first parent.", "enum": ["whole", "since_review", "session", "commit"]},
     "title": {"description": "What the diff shows, as the panel titles it.", "type": "string"},
     "slug": {"description": "owner/name of the pull request's repository. A Bitbucket owner is the project key.", "type": "string"},
     "number": {"type": "integer", "minimum": 1},
     "url": {"type": "string"},
-    "base": {"description": "The revision the diff runs from, which is its left side's: origin/<base branch> for whole, where the left side is where the branch left it, and the reviewed commit for since_review.", "type": "string"},
-    "head": {"description": "The commit fetched for the pull request's head, which is the diff's right side.", "type": "string"},
+    "base": {"description": "The revision the diff runs from, which is its left side's: origin/<base branch> for whole, where the left side is where the branch left it, the reviewed commit for since_review, and the first parent for commit.", "type": "string"},
+    "head": {"description": "The diff's right side: the commit fetched for the pull request's head, or the commit itself for commit.", "type": "string"},
     "sessions": {"description": "The Claude Code session ids whose commits a session diff shows.", "type": "array", "minItems": 1, "items": {"type": "string"}},
     "threads_read": {"description": "False where the writer held no read of the threads when the diff opened, so an empty threads list says nothing.", "type": "boolean"},
     "threads": {
-      "description": "Each review thread on a side the diff shows, in the provider's order. That is every one for whole, the RIGHT ones for since_review, whose left side is not the base branch's copy, and none for session.",
+      "description": "Each review thread on a side the diff shows, in the provider's order. That is every one for whole, the RIGHT ones for since_review, whose left side is not the base branch's copy, and none for session or commit.",
       "type": "array",
       "items": {
         "type": "object",
@@ -50,9 +50,11 @@
         }
       }
     },
-    "threads_left_out": {"description": "How many threads the writer read on a side this diff does not show: 0 for whole and session, and the LEFT ones for since_review.", "type": "integer", "minimum": 0}
+    "threads_left_out": {"description": "How many threads the writer read on a side this diff does not show: 0 for whole, session and commit, and the LEFT ones for since_review.", "type": "integer", "minimum": 0}
   },
-  "if": {"properties": {"diff": {"const": "session"}}},
-  "then": {"required": ["sessions"]},
-  "else": {"required": ["slug", "number", "url", "base", "head"]}
+  "allOf": [
+    {"if": {"properties": {"diff": {"enum": ["whole", "since_review"]}}}, "then": {"required": ["slug", "number", "url", "base", "head"]}},
+    {"if": {"properties": {"diff": {"const": "session"}}}, "then": {"required": ["sessions"]}},
+    {"if": {"properties": {"diff": {"const": "commit"}}}, "then": {"required": ["base", "head"]}}
+  ]
 }

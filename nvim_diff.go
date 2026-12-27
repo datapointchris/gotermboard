@@ -52,10 +52,13 @@ const (
 	NvimDiffSinceReview NvimDiffKind = "since_review"
 	// NvimDiffSession is what sessions made, a tab per repo, with no pull request.
 	NvimDiffSession NvimDiffKind = "session"
+	// NvimDiffCommit is one commit against its first parent, with no pull request and no session.
+	NvimDiffCommit NvimDiffKind = "commit"
 )
 
 // NvimDiffThreads is the threads file, in the shape NvimDiffThreadsSchema gives it. Slug, Number,
-// URL, Base and Head describe a pull request, and Sessions what a session diff shows.
+// URL, Base and Head describe a pull request, and Sessions what a session diff shows. A commit's
+// diff carries Base and Head alone: its first parent and the commit.
 type NvimDiffThreads struct {
 	Diff     NvimDiffKind `json:"diff"`
 	Title    string       `json:"title"`

@@ -96,6 +96,7 @@ func TestNvimDiffWritesEachKindsThreadsFileInItsSchema(t *testing.T) {
 	for _, threads := range []NvimDiffThreads{
 		whole, sinceReview,
 		{Diff: NvimDiffSession, Title: "session 8c5cbcad", Sessions: []string{"8c5cbcad-e9c9-4e43-b86c-41a243fb386e"}, ThreadsRead: true},
+		{Diff: NvimDiffCommit, Title: "commit widget@abc123", Base: "abc122", Head: "abc123", ThreadsRead: true},
 	} {
 		h, err := NvimDiff{
 			Subject: threads.Title, Document: "# " + threads.Title + "\n", Threads: threads,
