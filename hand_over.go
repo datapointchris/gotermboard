@@ -191,6 +191,11 @@ func tmux(args ...string) ([]byte, error) {
 	return out, nil
 }
 
+// tmuxLiteral escapes text for a tmux argument that tmux format-expands: new-window's -n and -c,
+// and rename-window's name. tmux reads ## as one #, so text a caller or a directory supplied
+// stays text, and a #(...) in it never runs as a shell command.
+func tmuxLiteral(s string) string { return strings.ReplaceAll(s, "#", "##") }
+
 // insideTmux is whether the program runs inside a tmux client, which sets TMUX for every
 // program it starts. It is the one test of that the package makes.
 func insideTmux() bool { return os.Getenv("TMUX") != "" }
@@ -198,7 +203,8 @@ func insideTmux() bool { return os.Getenv("TMUX") != "" }
 // OpenWindow runs argv in a new tmux window named name, in dir where dir is not empty. tmux
 // makes the window current, and the board keeps running in its own. tmux runs several
 // arguments with no shell, so none needs quoting, and runs a lone one through its
-// default-shell.
+// default-shell. tmux expands formats in the window's name and directory, so each # in them is
+// doubled, and the window shows name as given.
 //
 // tmux opens the window whether or not its program starts, and in another directory where dir
 // is gone, so tmux, argv[0] and every program in needs are looked for on PATH first, and dir
@@ -235,7 +241,7 @@ func openWindow(name, dir string, argv []string, behind bool, needs []string) er
 	if len(missing) > 0 {
 		return fmt.Errorf("not on PATH: %s, so no window opened for %s", strings.Join(missing, ", "), name)
 	}
-	args := []string{"new-window", "-n", name}
+	args := []string{"new-window", "-n", tmuxLiteral(name)}
 	if behind {
 		args = slices.Insert(args, 1, "-d")
 	}
@@ -243,7 +249,7 @@ func openWindow(name, dir string, argv []string, behind bool, needs []string) er
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			return fmt.Errorf("%s is not a directory, so no window opened for %s", dir, name)
 		}
-		args = append(args, "-c", dir)
+		args = append(args, "-c", tmuxLiteral(dir))
 	}
 	if _, err := tmux(append(args, argv...)...); err != nil {
 		return fmt.Errorf("tmux could not open %s: %w", name, err)

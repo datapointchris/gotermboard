@@ -338,7 +338,7 @@ func nameWindow(name string) (restore func()) {
 	if err != nil || !found {
 		return func() {}
 	}
-	if _, err := tmux("rename-window", "-t", pane, name); err != nil {
+	if _, err := tmux("rename-window", "-t", pane, tmuxLiteral(name)); err != nil {
 		return func() {}
 	}
 	return func() {
@@ -346,6 +346,6 @@ func nameWindow(name string) (restore func()) {
 			_, _ = tmux("set-option", "-w", "-t", pane, "automatic-rename", "on")
 			return
 		}
-		_, _ = tmux("rename-window", "-t", pane, own)
+		_, _ = tmux("rename-window", "-t", pane, tmuxLiteral(own))
 	}
 }

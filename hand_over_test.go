@@ -213,10 +213,17 @@ func TestOpenWindowOpensANamedWindowInItsDirectoryOnARealTmux(t *testing.T) {
 		}
 	}
 
-	if err := OpenWindow("claude 12", dir, []string{"sleep", "60"}); err != nil {
+	// tmux format-expands a window's name and directory, so both carry a # and a #(...) that
+	// tmux would otherwise read as a format and a shell command.
+	named := "claude #12 #(echo ran)"
+	dir = filepath.Join(dir, "issue #12 #(echo ran)")
+	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := settled("claude 12")["claude 12"]; got != [2]string{dir, "1"} {
+	if err := OpenWindow(named, dir, []string{"sleep", "60"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := settled(named)[named]; got != [2]string{dir, "1"} {
 		t.Errorf("the window opened in %q, current %q; want %s and current", got[0], got[1], dir)
 	}
 
