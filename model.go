@@ -1147,12 +1147,7 @@ func (m *Model) Read(title string, document Document) {
 func (m *Model) ReadWithKeys(title string, document Document, keys []Action) {
 	m.Read(title, document)
 	for _, key := range keys {
-		row := KeyAction[*Reader]{Keys: key.Keys, Section: key.Section, Label: key.Label, Footer: key.Footer}
-		row.Run = func(*Reader) tea.Cmd { return key.Run(m) }
-		if key.Applies != nil {
-			row.Applies = func(*Reader) bool { return key.Applies(m) }
-		}
-		m.reading.boardKeys = append(m.reading.boardKeys, row)
+		m.reading.boardKeys = append(m.reading.boardKeys, onHost(key, func(*Reader) *Model { return m }))
 	}
 }
 

@@ -46,6 +46,29 @@ type KeyAction[H any] struct {
 // while Applies is false.
 type Action = KeyAction[*Model]
 
+// onHost is row as a row of a screen of type B, acting on the screen of type A that own reaches
+// from it. Every field carries across, so a row keeps its footer place, its go line, its count
+// and its prefix rows on whichever screen binds it.
+func onHost[A, B any](row KeyAction[A], own func(B) A) KeyAction[B] {
+	moved := KeyAction[B]{Keys: row.Keys, Section: row.Section, Label: row.Label, Footer: row.Footer, Goes: row.Goes}
+	if row.Toward != nil {
+		moved.Toward = func(b B) string { return row.Toward(own(b)) }
+	}
+	if row.Count != nil {
+		moved.Count = func(b B) int { return row.Count(own(b)) }
+	}
+	if row.Run != nil {
+		moved.Run = func(b B) tea.Cmd { return row.Run(own(b)) }
+	}
+	if row.Applies != nil {
+		moved.Applies = func(b B) bool { return row.Applies(own(b)) }
+	}
+	for _, second := range row.secondKeys {
+		moved.secondKeys = append(moved.secondKeys, onHost(second, own))
+	}
+	return moved
+}
+
 // Host is a screen of rows that UniversalActions act on: a host that draws its own screen, or a
 // Model. It gains no method, because each host's build would break on the release that added
 // one. A universal key needing more of a host asks for it through an interface of its own, and
@@ -368,12 +391,7 @@ func modelActions() []Action {
 	)
 	actions := make([]Action, 0, len(universal))
 	for _, row := range universal {
-		action := Action{Keys: row.Keys, Section: row.Section, Label: row.Label, Footer: row.Footer}
-		action.Run = func(m *Model) tea.Cmd { return row.Run(modelHost{m}) }
-		if row.Applies != nil {
-			action.Applies = func(m *Model) bool { return row.Applies(modelHost{m}) }
-		}
-		actions = append(actions, action)
+		actions = append(actions, onHost(row, func(m *Model) modelHost { return modelHost{m} }))
 	}
 	return actions
 }
