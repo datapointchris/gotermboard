@@ -85,18 +85,20 @@ func (p *fakeProgram) wait(d time.Duration) {
 	}
 }
 
-// watchedBoard draws what its two sources last read, and counts each source's reads and the
-// frames it builds.
+// watchedBoard draws what its two sources last read, and counts each source's reads, the frames
+// it builds and each focus it hears.
 type watchedBoard struct {
 	sources []*Source[string]
 	reads   [2]atomic.Int64
 	frames  int
+	focused int
 }
 
 func newWatchedBoard(answer *atomic.Value) *watchedBoard {
 	b := &watchedBoard{}
-	for i, name := range []string{"jobs", "hosts"} {
-		b.sources = append(b.sources, NewSource(name, 15*time.Second, func(context.Context) (string, string, error) {
+	for i, every := range []time.Duration{20 * time.Second, time.Minute} {
+		name := []string{"jobs", "hosts"}[i]
+		b.sources = append(b.sources, NewSource(name, every, func(context.Context) (string, string, error) {
 			b.reads[i].Add(1)
 			return answer.Load().(string), "", nil
 		}))
@@ -115,6 +117,13 @@ func (b *watchedBoard) Frame(time.Time, string) Frame {
 		rows = append(rows, Row{Key: source.name, Cells: []Cell{C(source.name, ""), C(source.Value(), "")}})
 	}
 	return Frame{Columns: []Column{{Title: "SOURCE"}, {Title: "READ"}}, Groups: []Group{{Rows: rows}}}
+}
+
+func (b *watchedBoard) Receive(_ *Model, msg tea.Msg) tea.Cmd {
+	if _, ok := msg.(tea.FocusMsg); ok {
+		b.focused++
+	}
+	return nil
 }
 
 func (b *watchedBoard) readCounts() [2]int64 { return [2]int64{b.reads[0].Load(), b.reads[1].Load()} }
@@ -137,7 +146,7 @@ func (w *fakeWindow) read() PaneVisibility {
 	return PaneVisibility(w.shows.Load())
 }
 
-func TestABoardProbesBeforeEachDueReadSleepsAfterABlurAndAWindowSwitchAndOnFocusDrawsItsHeldFrameAndReadsEachSourceOnce(t *testing.T) {
+func TestABoardProbesBeforeEachDueReadSleepsAfterABlurAndAWindowSwitchOnFocusDrawsItsHeldFrameAndReadsEachSourceOnceAndWakesOnAKey(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		answer := &atomic.Value{}
 		answer.Store("before")
@@ -167,27 +176,28 @@ func TestABoardProbesBeforeEachDueReadSleepsAfterABlurAndAWindowSwitchAndOnFocus
 		}
 		expect("at start", [2]int64{1, 1}, 0)
 
-		// A probe that fails counts as shown, so the reads it stood before still start.
+		// A probe that fails counts as shown, so the read it stood before still starts.
 		window.set(PaneVisibilityUnread)
-		p.wait(15 * time.Second)
-		expect("once the sources came due", [2]int64{2, 2}, 1)
+		p.wait(20 * time.Second)
+		expect("once jobs came due", [2]int64{2, 1}, 1)
 		if got := window.readsWhenAsked.Load(); got != 2 {
-			t.Errorf("tmux should be asked before the due reads start, and was asked after %d reads", got)
+			t.Errorf("tmux should be asked before the due read starts, and was asked after %d reads", got)
 		}
 
 		// Another pane in the window took the focus, and a client still shows the window.
 		window.set(PaneShown)
 		p.send(tea.BlurMsg{})
 		p.settle()
-		expect("after a blur inside the window", [2]int64{2, 2}, 2)
+		expect("after a blur inside the window", [2]int64{2, 1}, 2)
 
 		// The window switches away. tmux tells only the focused pane, so the next due probe finds it.
 		window.set(PaneHidden)
-		p.wait(15 * time.Second)
-		expect("once the window switched away", [2]int64{2, 2}, 3)
+		p.wait(20 * time.Second)
+		expect("once the window switched away", [2]int64{2, 1}, 3)
 		frames := showing.frames
+		// Asleep, it asks every 15 s, though no source reads that often.
 		p.wait(time.Minute)
-		expect("a minute asleep", [2]int64{2, 2}, 7)
+		expect("a minute asleep", [2]int64{2, 1}, 7)
 		if showing.frames != frames {
 			t.Errorf("a sleeping board built %d frames", showing.frames-frames)
 		}
@@ -204,10 +214,24 @@ func TestABoardProbesBeforeEachDueReadSleepsAfterABlurAndAWindowSwitchAndOnFocus
 			t.Errorf("a board shown again should draw its held frame first:\n%s", got)
 		}
 		p.settle()
-		expect("on focus", [2]int64{3, 3}, 8)
+		expect("on focus", [2]int64{3, 2}, 8)
 		if got := tabs.View().Content; !strings.Contains(got, "after") {
 			t.Errorf("a board shown again should read what is due:\n%s", got)
 		}
+		// A board that reads again when its terminal gains focus, as prs's does, still hears it.
+		if showing.focused != 1 || behind.focused != 1 {
+			t.Errorf("each tab's board should hear the focus once, and heard %d and %d", showing.focused, behind.focused)
+		}
+
+		// The window switches away from the focused board. tmux's focus-events is off, so the
+		// return sends nothing, and R from the person back at it is the first sign.
+		window.set(PaneHidden)
+		p.send(tea.BlurMsg{})
+		p.settle()
+		window.set(PaneShown)
+		p.send(tea.KeyPressMsg{Code: 'R', Text: "R"})
+		p.settle()
+		expect("on R at a board that slept", [2]int64{4, 3}, 9)
 	})
 }
 

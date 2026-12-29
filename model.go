@@ -556,9 +556,10 @@ func (m *Model) dueReads(now time.Time) tea.Cmd {
 
 // Update is Bubble Tea's.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	woke := m.wokenBy(msg)
 	cmd := m.update(msg)
 	m.tellCursor()
-	return m, tea.Batch(cmd, m.nextSpin())
+	return m, tea.Batch(woke, cmd, m.nextSpin())
 }
 
 // tellCursor says where the cursor is to a board that follows it, once per move, and whether it
@@ -607,8 +608,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case windowProbed:
 		return m.windowProbed(msg, time.Now())
 	case tea.FocusMsg, tea.BlurMsg:
-		// tmux moves the focus as a window switches, so the question comes forward.
-		return m.window.ask()
+		// tmux moves the focus as a window switches, so the question comes forward. A board that
+		// reads again when its terminal gains focus still hears it.
+		return tea.Batch(m.window.askOnFocus(), m.receive(msg))
 	case beatMsg:
 		if msg.model == m && msg.clock == m.beatClock {
 			return m.beaten(msg)

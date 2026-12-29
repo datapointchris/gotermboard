@@ -77,10 +77,12 @@ set in one place.
   read first, then reads what is due.
 - **A board asks tmux before each due read, and sleeps as a hidden tab does while no client shows
   its pane.** The read starts on the answer, so no tick reads straight from a source. A sleeping
-  board asks once per its shortest source interval, and a focus change asks at once. An unread
-  answer counts as shown, so a tmux that fails never stops a read. The tabs of a `Tabs` share
-  one `windowWatch`, and only the tab showing hears the answer, so a tab behind another stays
-  hidden when the window shows again.
+  board asks once per its shortest source interval, at least every `asleepAsksWithin`, whether
+  or not a read is due. A focus change asks at once and still reaches each board's `Receive`. A
+  key, a paste or the pointer wakes the board before it acts. An unread answer counts as shown,
+  so a tmux that fails never stops a read. The tabs of a `Tabs` share one `windowWatch`, which
+  the `Tabs` asks once per focus change. Only the tab showing hears the answer, so a tab behind
+  another stays hidden when the window shows again.
 - **No cue or mark moves a column.** A change cue sits in the pointer's column, and a mark
   and a chevron each in a cell of a row's indent, so a table never shifts under the eye.
 - **The sticky band covers lines and never moves them,** so the text under it holds still as

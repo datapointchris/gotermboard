@@ -74,6 +74,11 @@ func paneVisibilityIn(printed string) PaneVisibility {
 
 func tmuxFlag(s string) bool { return s == "0" || s == "1" }
 
+// asleepAsksWithin is the longest a sleeping board waits to ask tmux again. Beside the focused
+// pane, a board hears no focus change, so the ask is what wakes it. A source read every few
+// minutes would otherwise leave a board shown again with old reads that long.
+const asleepAsksWithin = 15 * time.Second
+
 // windowWatch is how a board asks tmux whether it shows. The tabs of a Tabs share one, because
 // they draw in one pane.
 type windowWatch struct {
@@ -83,9 +88,10 @@ type windowWatch struct {
 	asked int
 	// asking says the newest probe has not answered, so a due tick starts no other.
 	asking bool
-	// askAfter is when a sleeping board asks again: its shortest source interval after tmux said
-	// hidden.
+	// askAfter is when a sleeping board asks again.
 	askAfter time.Time
+	// shared says a Tabs holds the watch for every tab, and asks it on a focus change once itself.
+	shared bool
 }
 
 func newWindowWatch() *windowWatch { return &windowWatch{read: ReadPaneVisibility} }
@@ -106,13 +112,62 @@ func (w *windowWatch) ask() tea.Cmd {
 	return func() tea.Msg { return windowProbed{asked: asked, visibility: read()} }
 }
 
+// askOnFocus asks on a focus change, unless a Tabs holds the watch and asks it for every tab.
+func (w *windowWatch) askOnFocus() tea.Cmd {
+	if w.shared {
+		return nil
+	}
+	return w.ask()
+}
+
+// dropAnswersOut drops the answer to every probe still out, because each was asked before
+// something that settles the question.
+func (w *windowWatch) dropAnswersOut() {
+	w.asked++
+	w.asking = false
+}
+
 // askWindowWhenDue asks tmux whether it shows the board once a source comes due, so the read
-// starts only on the answer. A sleeping board asks once a source interval rather than each tick.
+// starts only on the answer. A sleeping board asks once askAfter passes, whether or not a source
+// is due, so a read that hangs or a board with no sources never keeps it asleep.
 func (m *Model) askWindowWhenDue(now time.Time) tea.Cmd {
-	if m.window.asking || (m.hidden && now.Before(m.window.askAfter)) || !m.anySourceDue(now) {
+	switch {
+	case m.window.asking:
+		return nil
+	case m.hidden:
+		if now.Before(m.window.askAfter) {
+			return nil
+		}
+	case !m.anySourceDue(now):
 		return nil
 	}
 	return m.window.ask()
+}
+
+// asleepAskEvery is how long a sleeping board waits to ask again: its shortest source interval,
+// and never longer than asleepAsksWithin.
+func (m *Model) asleepAskEvery() time.Duration {
+	every := asleepAsksWithin
+	for _, source := range m.board.Sources() {
+		every = min(every, source.Status().every)
+	}
+	return every
+}
+
+// wokenBy wakes a board that tmux said was hidden once a key, a paste or the pointer reaches it,
+// because only a person at a pane that shows sends those. A probe still out was asked before it,
+// so its answer is dropped. The next due probe puts a board that tmux still hides back to sleep.
+func (m *Model) wokenBy(msg tea.Msg) tea.Cmd {
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg:
+	default:
+		return nil
+	}
+	if !m.hidden {
+		return nil
+	}
+	m.window.dropAnswersOut()
+	return m.reveal(time.Now())
 }
 
 func (m *Model) anySourceDue(now time.Time) bool {
@@ -124,20 +179,8 @@ func (m *Model) anySourceDue(now time.Time) bool {
 	return false
 }
 
-// shortestEvery is the shortest of the board's source intervals, the longest a sleeping board
-// can wait to ask again without a read waiting on the question.
-func (m *Model) shortestEvery() time.Duration {
-	var shortest time.Duration
-	for i, source := range m.board.Sources() {
-		if every := source.Status().every; i == 0 || every < shortest {
-			shortest = every
-		}
-	}
-	return shortest
-}
-
 // windowProbed acts on what tmux answered. A board that no client shows sleeps, as a hidden tab
-// does, and asks again a source interval later. A board shown again draws its last good reads and
+// does, and asks again asleepAskEvery later. A board shown again draws its last good reads and
 // starts what is due. An unread answer counts as shown, so a tmux that fails never stops a read.
 func (m *Model) windowProbed(msg windowProbed, now time.Time) tea.Cmd {
 	if msg.asked != m.window.asked {
@@ -145,7 +188,7 @@ func (m *Model) windowProbed(msg windowProbed, now time.Time) tea.Cmd {
 	}
 	m.window.asking = false
 	if msg.visibility == PaneHidden {
-		m.window.askAfter = now.Add(m.shortestEvery())
+		m.window.askAfter = now.Add(m.asleepAskEvery())
 		if !m.hidden {
 			m.hide()
 		}

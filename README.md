@@ -96,18 +96,25 @@ tmux display-message -p -t "$TMUX_PANE" '#{window_active_clients} #{window_zoome
 
 - **A pane is hidden where no client shows its window, or another pane is zoomed over it.**
 - **A hidden board sleeps as a hidden tab does.** It starts no read, builds no frame and
-  moves no strip. It asks again once per its shortest source interval rather than each second.
-  At a 15-second interval, a board hidden three days forks tmux at most 259,200 / 15 = 17,280
-  times, where a probe on each second's tick would fork it 259,200 times.
+  moves no strip. It asks again once per its shortest source interval, and at least every 15
+  seconds, whether or not a read is due. Where no source reads more often than every 15 seconds,
+  a board hidden three days forks tmux at most 259,200 / 15 = 17,280 times. A probe on each
+  second's tick would fork it 259,200 times.
 - **A board shown again draws its last good reads, then reads each source that is due.** tmux
   keeps the pane's last screen while it is hidden, so the held frame shows the moment the window
   does.
-- **A focus change asks at once.** tmux reports a window switch only to the window's active pane.
-  tmux 3.5a reports it only where `focus-events` is on. A pane that hears nothing asks at its
-  next due read, up to one interval late.
+- **A focus change asks at once, and still reaches each tab's `ReceivingBoard`.** tmux reports a
+  window switch only to the window's active pane, and tmux 3.5a reports it only where
+  `focus-events` is on. A pane that hears nothing wakes at its next ask, within 15 seconds.
+- **A key, a paste or the pointer wakes a sleeping board before it acts**, because only a person
+  at a pane that shows sends one. So `R` reads at once. A `tmux send-keys` into a hidden pane
+  wakes it until its next ask.
 - **Outside tmux, and where tmux fails or times out, the board reads as shown**, so a broken tmux
   never stops a read.
 - **Among tabs, only the tab showing wakes.** A tab hidden behind another stays hidden.
+- **A board that must act while hidden acts on a message of its own**, such as a `tea.Tick` it
+  handles in `Receive`. Every tab's `Receive` hears such a message, a sleeping one's too, and a
+  source read does not run.
 
 `ReadPaneVisibility()` is the same question for a caller, answered as `PaneShown`, `PaneHidden`
 or `PaneVisibilityUnread`. A board reads unread as shown. A caller whose next step costs more
