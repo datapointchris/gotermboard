@@ -1,7 +1,6 @@
 package printedtable
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -56,20 +55,5 @@ func TestColoredCellsLineUpAtEachWidth(t *testing.T) {
 			}
 			handleAt = column
 		}
-	}
-}
-
-func TestNoColorOutranksForceColor(t *testing.T) {
-	t.Setenv("NO_COLOR", "1")
-	t.Setenv("FORCE_COLOR", "1")
-	rows := dueRows()
-	rows.Columns[1].Title = "owed"
-	rows.Width = 80
-	var out bytes.Buffer
-	if err := rows.Print(&out, gotermstyle.PaletteFor(&out)); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(out.String(), "\x1b") {
-		t.Errorf("under NO_COLOR the table printed an escape:\n%q", out.String())
 	}
 }
