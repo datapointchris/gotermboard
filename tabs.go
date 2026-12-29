@@ -26,7 +26,8 @@ type Tab struct {
 // composition. Each tab keeps its own cursor, folds and filter. A hidden tab starts no
 // read and moves no strip, and builds a frame only where its board's Receive rebuilds it. On
 // its return it draws its last good read with that read's age, and whatever is due reads at
-// once.
+// once. While tmux shows no client the program's pane, the tab showing sleeps the same way, and
+// only it wakes when tmux shows the pane again.
 type Tabs struct {
 	names   []string
 	models  []*Model
@@ -88,8 +89,9 @@ func NewTabs(tabs []Tab, pal gotermstyle.Palette, open string) (*Tabs, error) {
 	t.ctx = ctx
 	t.models = hiddenModels(tabs, t.painter, ctx, cancel)
 	t.lock = &tabLock{}
+	window := newWindowWatch()
 	for _, model := range t.models {
-		model.display.lock = t.lock
+		model.display.lock, model.window = t.lock, window
 	}
 	t.hostActions()
 	t.active().sayThemeFault(themeErr)
@@ -205,8 +207,9 @@ func (t *Tabs) Init() tea.Cmd {
 }
 
 // Update is Bubble Tea's. A size goes to every tab, and so does any message this package does
-// not own, which is a ReceivingBoard's. A key, a paste, a wheel and each showingTabMsg go to the
-// tab showing. A message that changed what RemembersDisplayIn keeps writes it.
+// not own, which is a ReceivingBoard's. A key, a paste, a wheel, a focus change and each
+// showingTabMsg go to the tab showing. A message that changed what RemembersDisplayIn keeps
+// writes it.
 func (t *Tabs) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := t.update(msg)
 	return t, tea.Batch(cmd, t.memory.written(t.active()))
@@ -220,7 +223,7 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 			model.Update(msg)
 		}
 		return nil
-	case showingTabMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
+	case showingTabMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg, tea.FocusMsg, tea.BlurMsg:
 		_, cmd := t.active().Update(msg)
 		return cmd
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:
@@ -258,6 +261,7 @@ func (t *Tabs) View() tea.View {
 	v := tea.NewView(t.selecting.paint(t.active().framed(inside)))
 	v.AltScreen = true
 	v.MouseMode = mouseMode
+	v.ReportFocus = true
 	return v
 }
 

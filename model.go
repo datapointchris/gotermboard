@@ -136,7 +136,7 @@ const PanelFrom = 160
 // to its start. A Document in the table and the Reader each lay out at the width they are given.
 const ReadingWidth = 100
 
-// tickEvery redraws the ages and starts what is due.
+// tickEvery redraws the ages, and asks tmux whether it shows the board once a read comes due.
 const tickEvery = time.Second
 
 // placement is how the cursor came to the line it is on.
@@ -205,8 +205,11 @@ type Model struct {
 	// scrolled holds top where ScrollBy put it, until the cursor moves or a key changes what
 	// shows, so a row's detail taller than the screen can be read through.
 	scrolled bool
-	// hidden is set while another tab shows. A hidden model starts no read.
+	// hidden is set while another tab shows, or while tmux shows no client the board's pane. A
+	// hidden model starts no read, and builds no frame on the tick.
 	hidden bool
+	// window asks tmux whether it shows the board, before each due read.
+	window *windowWatch
 	// hosted are the keys of whatever holds this model, ahead of the table's. ahead are its keys
 	// ahead of the board's own, which take their keys only while they apply.
 	hosted []Action
@@ -270,7 +273,7 @@ func NewModel(board Board, pal gotermstyle.Palette) *Model {
 func newModel(board Board, p painter, ctx context.Context, cancel context.CancelFunc) *Model {
 	twoLines, ok := board.(TwoLineBoard)
 	m := &Model{
-		board: board, painter: p, ctx: ctx, cancel: cancel, cue: newChangeCue(),
+		board: board, painter: p, ctx: ctx, cancel: cancel, cue: newChangeCue(), window: newWindowWatch(),
 		display: display{
 			folded: map[string]bool{}, opened: map[string]bool{}, matched: newRowMatches(), rowFolds: newFrameFolds(),
 			under: ok && twoLines.TwoLines(),
@@ -595,8 +598,17 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 	case tickMsg:
 		now := time.Time(msg)
+		// Only the tab showing hears the clock, so a hidden one is a board tmux shows nobody.
+		if m.hidden {
+			return tea.Batch(tick(), m.askWindowWhenDue(now))
+		}
 		m.rebuildKeeping(now, true)
-		return tea.Batch(tick(), m.dueReads(now), m.nextMove())
+		return tea.Batch(tick(), m.askWindowWhenDue(now), m.nextMove())
+	case windowProbed:
+		return m.windowProbed(msg, time.Now())
+	case tea.FocusMsg, tea.BlurMsg:
+		// tmux moves the focus as a window switches, so the question comes forward.
+		return m.window.ask()
 	case beatMsg:
 		if msg.model == m && msg.clock == m.beatClock {
 			return m.beaten(msg)
@@ -1884,6 +1896,7 @@ func (m *Model) View() tea.View {
 	v := tea.NewView(m.selecting.paint(m.screen()))
 	v.AltScreen = true
 	v.MouseMode = mouseMode
+	v.ReportFocus = true
 	return v
 }
 

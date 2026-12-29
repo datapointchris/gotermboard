@@ -23,9 +23,10 @@ The library starts other programs through two functions, so a timeout or an erro
 set in one place.
 
 - **`tmux` in `hand_over.go` runs every tmux call the library makes itself.** `OpenWindow`,
-  `OpenWindowBehind` and the nvim diff handover's `NameWindow` reach tmux only through it, and
-  it holds `windowTimeout`. `insideTmux` beside it is the one test of whether the program runs
-  inside tmux, and `openWindow`, `nameWindow` and `OpenClaudeSession` each ask it.
+  `OpenWindowBehind`, the nvim diff handover's `NameWindow` and `ReadPaneVisibility` reach tmux
+  only through it, and it holds `windowTimeout`. `insideTmux` beside it is the one test of
+  whether the program runs inside tmux, and `openWindow`, `nameWindow`, `OpenClaudeSession` and
+  `ReadPaneVisibility` each ask it.
 - **`handOver` runs every program that takes the terminal.** A caller passes `HandOver` the
   command. `usereditor.Command` and `NvimDiffHandover.Command` build the `*exec.Cmd` it is handed,
   and a program that draws no board runs `usereditor.Command` itself. `OpenClaudeSession` hands its
@@ -74,6 +75,12 @@ set in one place.
 - **A hidden tab starts no read and moves no strip.** It builds a frame only where its board's
   `Receive` calls `Rebuild` on a message every tab is handed. A tab's return draws its last good
   read first, then reads what is due.
+- **A board asks tmux before each due read, and sleeps as a hidden tab does while no client shows
+  its pane.** The read starts on the answer, so no tick reads straight from a source. A sleeping
+  board asks once per its shortest source interval, and a focus change asks at once. An unread
+  answer counts as shown, so a tmux that fails never stops a read. The tabs of a `Tabs` share
+  one `windowWatch`, and only the tab showing hears the answer, so a tab behind another stays
+  hidden when the window shows again.
 - **No cue or mark moves a column.** A change cue sits in the pointer's column, and a mark
   and a chevron each in a cell of a row's indent, so a table never shifts under the eye.
 - **The sticky band covers lines and never moves them,** so the text under it holds still as

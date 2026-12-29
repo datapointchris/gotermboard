@@ -484,8 +484,8 @@ func TestAHiddenTabStartsNoReadAndAReturningTabDrawsItsLastReadThenReads(t *test
 	answer := &atomic.Value{}
 	answer.Store("before")
 	tabs, one, two := twoTabs(t, answer)
-	// A tick's reads are in a batch with the clock, which waits, so the showing tab's
-	// claim is settled here by reading by hand.
+	// A tick asks tmux before it reads, in a batch with the clock, which waits, so the showing
+	// tab reads here by hand.
 	tickShowing := func(showing countedBoard) {
 		tabs.Update(tickMsg(time.Now().Add(time.Hour)))
 		showing.source.Refresh(context.Background())

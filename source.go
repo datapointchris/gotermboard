@@ -36,6 +36,10 @@ func (s Status) dueAt() time.Time {
 	return s.TriedAt.Add(s.every)
 }
 
+// due is whether a read would start at now: none is under way, and the source has come due. Claim
+// starts one by it, and a board asks tmux whether it shows by it first.
+func (s Status) due(now time.Time) bool { return !s.Reading && !now.Before(s.dueAt()) }
+
 // Refresher is a Source with its value's type out of the way, for the loop that
 // only starts reads.
 type Refresher interface {
@@ -83,7 +87,7 @@ func (s *Source[T]) Status() Status {
 func (s *Source[T]) Claim(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.status.Reading || now.Before(s.status.dueAt()) {
+	if !s.status.due(now) {
 		return false
 	}
 	s.status.forced = false
