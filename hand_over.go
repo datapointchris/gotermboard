@@ -175,20 +175,34 @@ func (s *stderrTail) kept() []byte {
 // windowTimeout bounds each tmux call, which answers at once on a live server.
 const windowTimeout = 5 * time.Second
 
+// tmuxWaitDelay is how long a tmux call waits, once windowTimeout kills tmux, on any process
+// still holding its output pipes before closing them. Without it the kill reaches only tmux,
+// and Wait blocks until every holder of the pipes exits, past the timeout or forever.
+const tmuxWaitDelay = 3 * time.Second
+
 // tmux runs tmux with args, bounded by windowTimeout, and is the one way this package reaches
-// tmux. It answers what tmux wrote to stdout. A failure's error is the last line tmux wrote to
-// stderr, or how it ended where it wrote nothing.
+// tmux. It answers what tmux wrote to stdout. A failure's error says tmux timed out where the
+// bound ended it, and is otherwise the last line tmux wrote to stderr, or how it ended where it
+// wrote nothing.
 func tmux(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), windowTimeout)
 	defer cancel()
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, "tmux", args...)
 	cmd.Stderr = &stderr
+	cmd.WaitDelay = tmuxWaitDelay
 	out, err := cmd.Output()
-	if err != nil {
+	// The context is asked first, because a killed tmux exits on a signal, and its status alone
+	// reads as tmux refusing. ErrWaitDelay alone means tmux exited 0 and the delay closed a pipe
+	// something else held open.
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return out, fmt.Errorf("tmux %s timed out after %s", args[0], windowTimeout)
+	case err == nil, errors.Is(err, exec.ErrWaitDelay):
+		return out, nil
+	default:
 		return out, errors.New(LastLine(stderr.Bytes(), err))
 	}
-	return out, nil
 }
 
 // tmuxLiteral escapes text for a tmux argument that tmux format-expands: new-window's -n and -c,
