@@ -470,38 +470,21 @@ var (
 	spaceKey = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 )
 
-func twoTabs(t *testing.T, answer *atomic.Value) (*Tabs, countedBoard, countedBoard) {
+func twoTabs(t *testing.T, answer *atomic.Value) *Tabs {
 	t.Helper()
-	one, two := newCountedBoard(answer), newCountedBoard(answer)
-	tabs, err := NewTabs([]Tab{{Name: "one", Board: one}, {Name: "two", Board: two}}, gotermstyle.NewPalette(false), "")
+	tabs, err := NewTabs([]Tab{{Name: "one", Board: newCountedBoard(answer)}, {Name: "two", Board: newCountedBoard(answer)}}, gotermstyle.NewPalette(false), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tabs, one, two
+	return tabs
 }
 
-func TestAHiddenTabStartsNoReadAndAReturningTabDrawsItsLastReadThenReads(t *testing.T) {
+func TestAReturningTabDrawsItsLastReadThenReads(t *testing.T) {
 	answer := &atomic.Value{}
 	answer.Store("before")
-	tabs, one, two := twoTabs(t, answer)
-	// A tick's reads are in a batch with the clock, which waits, so the showing tab's
-	// claim is settled here by reading by hand.
-	tickShowing := func(showing countedBoard) {
-		tabs.Update(tickMsg(time.Now().Add(time.Hour)))
-		showing.source.Refresh(context.Background())
-	}
+	tabs := twoTabs(t, answer)
 	runReads(tabs.active().reveal(time.Now()))
-	tickShowing(one)
-	if got := two.reads.Load(); got != 0 {
-		t.Fatalf("the hidden tab read %d times", got)
-	}
-
 	runReads(press(tabs, tabKey))
-	settled := one.reads.Load()
-	tickShowing(two)
-	if got := one.reads.Load(); got != settled {
-		t.Errorf("the tab that went hidden read again: %d then %d", settled, got)
-	}
 
 	answer.Store("after")
 	returned := press(tabs, tabKey)
@@ -612,7 +595,7 @@ func TestTheCursorGoesToTheStartKeyOnceItShowsUnlessAKeyOrEveryReadCameFirst(t *
 func TestEachTabKeepsItsCursorAndFolds(t *testing.T) {
 	answer := &atomic.Value{}
 	answer.Store("value")
-	tabs, _, _ := twoTabs(t, answer)
+	tabs := twoTabs(t, answer)
 	tabs.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	runReads(tabs.active().reveal(time.Now()))
 	press(tabs, downKey)

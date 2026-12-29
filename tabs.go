@@ -26,7 +26,8 @@ type Tab struct {
 // composition. Each tab keeps its own cursor, folds and filter. A hidden tab starts no
 // read and moves no strip, and builds a frame only where its board's Receive rebuilds it. On
 // its return it draws its last good read with that read's age, and whatever is due reads at
-// once.
+// once. While tmux shows no client the program's pane, the tab showing sleeps the same way, and
+// only it wakes when tmux shows the pane again.
 type Tabs struct {
 	names   []string
 	models  []*Model
@@ -88,8 +89,10 @@ func NewTabs(tabs []Tab, pal gotermstyle.Palette, open string) (*Tabs, error) {
 	t.ctx = ctx
 	t.models = hiddenModels(tabs, t.painter, ctx, cancel)
 	t.lock = &tabLock{}
+	window := newWindowWatch()
+	window.shared = true
 	for _, model := range t.models {
-		model.display.lock = t.lock
+		model.display.lock, model.window = t.lock, window
 	}
 	t.hostActions()
 	t.active().sayThemeFault(themeErr)
@@ -205,8 +208,9 @@ func (t *Tabs) Init() tea.Cmd {
 }
 
 // Update is Bubble Tea's. A size goes to every tab, and so does any message this package does
-// not own, which is a ReceivingBoard's. A key, a paste, a wheel and each showingTabMsg go to the
-// tab showing. A message that changed what RemembersDisplayIn keeps writes it.
+// not own, which is a ReceivingBoard's, and so does a focus change, once tmux is asked. A key, a
+// paste, a wheel and each showingTabMsg go to the tab showing. A message that changed what
+// RemembersDisplayIn keeps writes it.
 func (t *Tabs) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := t.update(msg)
 	return t, tea.Batch(cmd, t.memory.written(t.active()))
@@ -223,17 +227,20 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 	case showingTabMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg:
 		_, cmd := t.active().Update(msg)
 		return cmd
+	case tea.FocusMsg, tea.BlurMsg:
+		return tea.Batch(t.active().window.ask(), t.toEveryTab(msg))
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:
 		model := t.active()
+		woke := model.wokenBy(msg)
 		p := t.selecting.mouse(msg.(tea.MouseMsg), time.Now(), func(x, y int) columns {
 			return model.regionOnScreen(x, y, t.tabLineHeight())
 		})
 		if p.clicked && t.tabLineHeight() > 0 && p.at.y == model.margin.Ends {
-			return t.clickedTab(p.at.x - model.margin.Sides)
+			return tea.Batch(woke, t.clickedTab(p.at.x-model.margin.Sides))
 		}
 		cmd := model.pointedAt(p, t.tabLineHeight())
 		model.tellCursor()
-		return cmd
+		return tea.Batch(woke, cmd)
 	case themeLoadedMsg:
 		return t.painter.theme.reloaded(msg, t.active().sayThemeFault)
 	case goToMsg:
@@ -241,6 +248,10 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 	case lockCoveredMsg:
 		return t.lockCovered(msg)
 	}
+	return t.toEveryTab(msg)
+}
+
+func (t *Tabs) toEveryTab(msg tea.Msg) tea.Cmd {
 	cmds := make([]tea.Cmd, 0, len(t.models))
 	for _, model := range t.models {
 		_, cmd := model.Update(msg)
@@ -258,6 +269,7 @@ func (t *Tabs) View() tea.View {
 	v := tea.NewView(t.selecting.paint(t.active().framed(inside)))
 	v.AltScreen = true
 	v.MouseMode = mouseMode
+	v.ReportFocus = true
 	return v
 }
 
