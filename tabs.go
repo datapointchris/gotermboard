@@ -55,6 +55,11 @@ type Tabs struct {
 	memory *rememberedDisplays
 	// selecting is the mouse's selection over the whole screen, tab line and all.
 	selecting selecting
+	// line is each tab on the tab line, in the order it draws them and tab cycles them, and off
+	// each tab taken off it, which the palette still reaches. RemembersDisplayIn keeps both.
+	line, off []int
+	// tabKeys is each key BindTabKeys bound to a tab.
+	tabKeys []boundTabKey
 }
 
 // backStep is the tab a jump left, the line its cursor was on, and what the entity page showed
@@ -74,8 +79,9 @@ func NewTabs(tabs []Tab, pal gotermstyle.Palette, open string) (*Tabs, error) {
 	}
 	theme, themeErr := loadTheme()
 	t := &Tabs{painter: painter{pal: pal, theme: theme}}
-	for _, tab := range tabs {
+	for i, tab := range tabs {
 		t.names = append(t.names, tab.Name)
+		t.line = append(t.line, i)
 	}
 	if open != "" {
 		t.openNamed = true
@@ -110,7 +116,7 @@ func (t *Tabs) hostActions() {
 
 // besideTable is the keys Tabs binds beside the table's, in the order they take a key.
 func (t *Tabs) besideTable() []Action {
-	return slices.Concat(t.cycleActions(), t.jumpActions(), t.pageActions(), t.lockActions())
+	return slices.Concat(t.cycleActions(), t.paletteActions(), t.tabKeyActions(), t.jumpActions(), t.pageActions(), t.lockActions())
 }
 
 // Keys is every key Tabs binds beside the table's, each where it has something to do, which a
@@ -180,6 +186,7 @@ func (t *Tabs) show(at int) tea.Cmd {
 	at = (at + len(t.models)) % len(t.models)
 	seeking := t.models[at].seeking
 	if at != t.at {
+		t.active().palette = nil
 		t.active().hide()
 		t.tellLeft(t.at)
 	}
@@ -232,6 +239,9 @@ func (t *Tabs) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseMotionMsg, tea.MouseReleaseMsg:
 		model := t.active()
 		woke := model.wokenBy(msg)
+		if model.palette != nil {
+			return woke
+		}
 		p := t.selecting.mouse(msg.(tea.MouseMsg), time.Now(), func(x, y int) columns {
 			return model.regionOnScreen(x, y, t.tabLineHeight())
 		})
@@ -277,21 +287,144 @@ func (t *Tabs) View() tea.View {
 // tab by color and weight rather than a box, as a tmux status line marks its window: bold in
 // ui.warning, and the rest in ui.muted, so it reads like a tmux bar drawn from the same theme.
 // Where there is no color, brackets take the current tab's padding, so no name moves. Under a
-// lock it leaves out each tab holding nothing locked, and names the lock after the tabs.
+// lock it leaves out each tab holding nothing locked, and names the lock after the tabs. Where
+// the tabs run past the screen, it draws the run of them around the current tab, with the count
+// cut on each side, as tmux marks a window list too long for its status line.
 func (t *Tabs) tabLine() string {
-	tabs := t.drawnTabs(time.Now())
-	parts := make([]string, 0, len(tabs)+1)
-	for _, tab := range tabs {
+	layout := t.layTabLine(time.Now())
+	parts := make([]string, 0, len(layout.tabs)+1)
+	for _, tab := range layout.tabs {
 		parts = append(parts, tab.drawn)
 	}
-	if ref := t.lock.ref; ref != nil {
-		parts = append(parts, t.painter.cell(C(LockGlyph+" "+ref.Kind+" "+ref.ID, LockCode)))
+	line := layout.before + strings.Join(parts, tabGap) + layout.after
+	if lock := t.lockCell(); lock != "" {
+		line += tabGap + lock
 	}
-	return ansi.Truncate(strings.Join(parts, tabGap), t.active().width, "…")
+	return ansi.Truncate(line, t.active().width, "…")
 }
 
 // tabGap is what the tab line draws between two tabs.
 const tabGap = "  "
+
+// tabLineLayout is what the tab line draws: a run of tabs, then the counts cut before and after
+// it, each drawn with its space toward the run, or empty where none is cut.
+type tabLineLayout struct {
+	tabs          []drawnTab
+	before, after string
+}
+
+func (t *Tabs) lockCell() string {
+	if ref := t.lock.ref; ref != nil {
+		return t.painter.cell(C(LockGlyph+" "+ref.Kind+" "+ref.ID, LockCode))
+	}
+	return ""
+}
+
+// layTabLine is the run of tabs around the current one that fits the screen beside the lock's
+// name. It grows a tab at a time, before the current tab and then after it, so the current tab
+// stays inside the run and the line fills from its start where the current tab sits near it.
+func (t *Tabs) layTabLine(now time.Time) tabLineLayout {
+	tabs := t.drawnTabs(now)
+	room := t.active().width
+	if lock := t.lockCell(); lock != "" {
+		room -= ansi.StringWidth(lock) + len(tabGap)
+	}
+	widths := make([]int, len(tabs))
+	whole := 0
+	for i, tab := range tabs {
+		widths[i] = ansi.StringWidth(tab.drawn)
+		whole += widths[i] + len(tabGap)
+	}
+	if whole-len(tabGap) <= room {
+		return tabLineLayout{tabs: tabs}
+	}
+	at := max(slices.IndexFunc(tabs, func(tab drawnTab) bool { return tab.at == t.at }), 0)
+	marks := func(from, to int) (string, string) {
+		before, after := "", ""
+		if from > 0 {
+			before = t.painter.cell(Cell{Text: fmt.Sprintf("‹%d", from), Role: "ui.muted"}) + tabGap
+		}
+		if to < len(tabs) {
+			after = tabGap + t.painter.cell(Cell{Text: fmt.Sprintf("%d›", len(tabs)-to), Role: "ui.muted"})
+		}
+		return before, after
+	}
+	fits := func(from, to int) bool {
+		used := 0
+		for i := from; i < to; i++ {
+			used += widths[i]
+		}
+		before, after := marks(from, to)
+		return used+len(tabGap)*(to-from-1)+ansi.StringWidth(before)+ansi.StringWidth(after) <= room
+	}
+	from, to := at, at+1
+	for grew := true; grew; {
+		grew = false
+		if from > 0 && fits(from-1, to) {
+			from, grew = from-1, true
+		}
+		if to < len(tabs) && fits(from, to+1) {
+			to, grew = to+1, true
+		}
+	}
+	before, after := marks(from, to)
+	return tabLineLayout{tabs: tabs[from:to], before: before, after: after}
+}
+
+// moveAlongLine moves the tab at one place along the tab line, toward its start where by is
+// negative, and keeps the order where RemembersDisplayIn keeps the display. Past the line's last
+// tab the tab goes off the line, and moving back across returns it. It answers why a tab that
+// could move stayed, and nothing where the tab moved or stood at an end.
+func (t *Tabs) moveAlongLine(at, by int) string {
+	const boundary = -1
+	order := slices.Concat(t.line, []int{boundary}, t.off)
+	from := slices.Index(order, at)
+	to := from + by
+	if from < 0 || to < 0 || to >= len(order) {
+		return ""
+	}
+	if order[to] == boundary && by > 0 && len(t.line) == 1 {
+		return "the tab line keeps at least one tab"
+	}
+	order[from], order[to] = order[to], order[from]
+	split := slices.Index(order, boundary)
+	t.line, t.off = slices.Clone(order[:split]), slices.Clone(order[split+1:])
+	t.memory.lineOrder(t.namesOf(t.line), t.namesOf(t.off))
+	return ""
+}
+
+func (t *Tabs) namesOf(tabs []int) []string {
+	names := make([]string, 0, len(tabs))
+	for _, at := range tabs {
+		names = append(names, t.names[at])
+	}
+	return names
+}
+
+// recallLine sets the tab line from what a past run kept: the tabs it named on the line in their
+// order, then each tab that neither list names, so a tab added since joins the line's end. A
+// name that no tab has is left out, and a line left empty takes the first tab kept off it.
+func (t *Tabs) recallLine(line, off []string) {
+	placed := make([]bool, len(t.names))
+	take := func(names []string) []int {
+		var tabs []int
+		for _, name := range names {
+			if at := slices.Index(t.names, name); at >= 0 && !placed[at] {
+				tabs, placed[at] = append(tabs, at), true
+			}
+		}
+		return tabs
+	}
+	t.line, t.off = take(line), take(off)
+	for at, kept := range placed {
+		if !kept {
+			t.line = append(t.line, at)
+		}
+	}
+	if len(t.line) == 0 {
+		t.line, t.off = t.off[:1], t.off[1:]
+	}
+}
 
 // drawnTab is one tab the tab line names: its place among the tabs, and its name as drawn.
 type drawnTab struct {
@@ -320,8 +453,9 @@ func (t *Tabs) drawnTabs(now time.Time) []drawnTab {
 
 // clickedTab shows the tab whose name the tab line draws at x.
 func (t *Tabs) clickedTab(x int) tea.Cmd {
-	left := 0
-	for _, tab := range t.drawnTabs(time.Now()) {
+	layout := t.layTabLine(time.Now())
+	left := ansi.StringWidth(layout.before)
+	for _, tab := range layout.tabs {
 		right := left + ansi.StringWidth(tab.drawn)
 		if x >= left && x < right {
 			if tab.at == t.at {

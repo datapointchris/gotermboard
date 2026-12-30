@@ -14,10 +14,13 @@ import (
 )
 
 // rememberedFile is what RemembersDisplayIn keeps: the tab showing when the reader last moved
-// between tabs, and each tab's display settings by its name.
+// between tabs, each tab's display settings by its name, and the tab line's order as the
+// palette last moved it.
 type rememberedFile struct {
 	Showing string                    `json:"showing,omitempty"`
 	Tabs    map[string]rememberedView `json:"tabs,omitempty"`
+	Line    []string                  `json:"line,omitempty"`
+	OffLine []string                  `json:"off_line,omitempty"`
 }
 
 // rememberedView is one tab's display settings as the reader last set them. A setting the reader
@@ -42,6 +45,7 @@ type rememberedDisplays struct {
 	// what the file holds then, so another program on the same file keeps what it set.
 	changedTabs    map[string]bool
 	showingChanged bool
+	lineChanged    bool
 	unwritten      bool
 }
 
@@ -49,7 +53,8 @@ type rememberedDisplays struct {
 // file holds. Each tab, by its name, keeps its side panel (p), its summaries under rows (f), its
 // grouping (v), whether it shows the raw rows (RawRowsKey), and each group folded and row opened
 // by enter, space, the fold keys after z or the board's own keys. A fold opened is not kept, since
-// it lasts only while its rows sit together.
+// it lasts only while its rows sit together. The program keeps the tab line's order and the tabs
+// taken off it, as the palette moves them.
 // The program opens on the tab the reader last moved to, unless NewTabs was told one to open
 // on. A setting never changed keeps the board's default, and a remembered grouping the board
 // does not offer opens on its first. Each change writes the whole file again. A file that will
@@ -61,6 +66,7 @@ func (t *Tabs) RemembersDisplayIn(path string) {
 		model.memory, model.tabName = t.memory, t.names[i]
 		model.recall(file.Tabs[t.names[i]])
 	}
+	t.recallLine(file.Line, file.OffLine)
 	if at := slices.Index(t.names, file.Showing); at >= 0 && !t.openNamed {
 		t.at, t.reopens = at, at
 	}
@@ -149,6 +155,16 @@ func (r *rememberedDisplays) showing(name string) {
 	r.file.Showing, r.showingChanged, r.unwritten = name, true, true
 }
 
+// lineOrder remembers the tab line's order and the tabs taken off it.
+func (r *rememberedDisplays) lineOrder(line, off []string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.file.Line, r.file.OffLine, r.lineChanged, r.unwritten = line, off, true, true
+}
+
 // rememberFault is a write of the remembered display that failed, for the model showing when it
 // started.
 type rememberFault struct {
@@ -188,6 +204,9 @@ func (r *rememberedDisplays) write() error {
 	}
 	if r.showingChanged {
 		file.Showing = r.file.Showing
+	}
+	if r.lineChanged {
+		file.Line, file.OffLine = r.file.Line, r.file.OffLine
 	}
 	data, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {

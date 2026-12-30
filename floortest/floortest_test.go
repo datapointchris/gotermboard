@@ -45,7 +45,7 @@ func sampleTabs(t *testing.T, actions ...gotermboard.Action) *gotermboard.Tabs {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tabs.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+	tabs.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	tabs.Init()
 	return tabs
 }

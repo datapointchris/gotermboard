@@ -174,12 +174,16 @@ func (t *Tabs) holdsNothingLocked(at int, now time.Time) bool {
 }
 
 // listed is each tab the tab line names at now, in the order tab cycles them.
+// The tab showing is listed even where it was taken off the line, after the line's own tabs.
 func (t *Tabs) listed(now time.Time) []int {
 	at := make([]int, 0, len(t.models))
-	for i := range t.models {
+	for _, i := range t.line {
 		if !t.holdsNothingLocked(i, now) {
 			at = append(at, i)
 		}
+	}
+	if !slices.Contains(at, t.at) {
+		at = append(at, t.at)
 	}
 	return at
 }

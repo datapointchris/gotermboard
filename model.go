@@ -190,6 +190,8 @@ type Model struct {
 	// filterLine is the filter as it is typed.
 	filterLine typedLine
 	overlay    bool
+	// palette is PaletteKey's palette open in the table's place, and nil while none is.
+	palette *palette
 	// purpose is the tab's Purpose, which the ? overlay opens on.
 	purpose string
 	// reach says where t and i go from the frame's rows, which Tabs answers, and nil outside Tabs.
@@ -632,6 +634,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.reading.paste(msg.Content)
 		case askingMode:
 			m.pasted(msg.Content)
+		case paletteMode:
+			m.palette.pasted(msg.Content)
 		case filteringMode:
 			m.filterLine.paste(msg.Content)
 			m.setFilter(m.filterLine.String())
@@ -997,7 +1001,7 @@ func (m *Model) ScrollBy(lines int) {
 func (m *Model) wheel(button tea.MouseButton) {
 	lines, ok := wheelBy(button)
 	switch {
-	case !ok, m.mode() == overlayMode:
+	case !ok, m.mode() == overlayMode, m.mode() == paletteMode:
 	case m.reading != nil:
 		m.reading.wheel(button)
 	default:
@@ -1193,6 +1197,7 @@ const (
 	tableMode mode = iota
 	readingMode
 	askingMode
+	paletteMode
 	overlayMode
 	filteringMode
 )
@@ -1204,6 +1209,8 @@ func (m *Model) mode() mode {
 		return readingMode
 	case m.asking != nil:
 		return askingMode
+	case m.palette != nil:
+		return paletteMode
 	case m.overlay:
 		return overlayMode
 	case m.filtering:
@@ -1218,6 +1225,8 @@ func (m *Model) pressed(key tea.KeyPressMsg) tea.Cmd {
 		return m.reading.pressed(key)
 	case askingMode:
 		return m.answering(key)
+	case paletteMode:
+		return m.palette.pressed(m, key)
 	case overlayMode:
 		m.overlay = false
 		return nil
@@ -1870,6 +1879,9 @@ func (m *Model) footer() []string {
 		asked, keys := m.questionLines(m.height - len(m.header()) - len(m.frame.Strip) - len(lines) - 2)
 		return append(append(lines, asked...), ansi.Truncate(keys, m.width, "…"))
 	}
+	if m.mode() == paletteMode {
+		return append(lines, m.paletteFooter()...)
+	}
 	switch {
 	case m.mode() == filteringMode:
 		lines = append(lines, m.filterLine.draw("/", m.width))
@@ -1950,6 +1962,10 @@ func (m *Model) stripSayingFolds() []Line {
 func (m *Model) drawUnderStrip(body int, footer []string) []string {
 	out := make([]string, 0, body+len(footer))
 	m.panelDrawn = panelPlace{}
+	if m.palette != nil {
+		out = append(out, m.paletteLines(body)...)
+		return append(out, footer...)
+	}
 	if m.overlay {
 		out = append(out, m.keysOverlay(body)...)
 		return append(out, footer...)

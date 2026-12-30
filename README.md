@@ -130,11 +130,40 @@ opens on the tab last moved to, unless `NewTabs` names one, and never on the ent
 changed keeps the board's default, so a board decides how a new reader first sees it. Each
 change rewrites the file, laying only this program's changes over what it holds, so two
 programs on one file keep each other's tabs. Nothing is written without the call, so tests and
-`Once` leave no file. A cursor, a filter, and a group a jump unfolded are not kept.
+`Once` leave no file. A cursor, a filter, and a group a jump unfolded are not kept. The file also
+keeps the tab line's order and the tabs taken off it, as the palette below moves them.
 
 `ReopensOn()` names the tab this program would reopen on, with or without the file. Where several
 programs share one file, the file holds whichever moved last, so a program starting itself again
 names its own tab from this.
+
+## `ctrl+p` opens a palette of every tab and key, and the palette orders the tab line
+
+The palette is a command palette, as Sublime Text's Goto Anything and VS Code's quick open are.
+`PaletteKey` opens it in the table's place on every tab of a `Tabs`.
+
+- **It lists the tabs on the tab line in its order, then the tabs taken off it, then the showing
+  tab's keys.** Each tab shows its name, the keys `BindTabKeys` gave it, and its `Purpose`.
+- **Typed letters narrow and rank each section.** The palette ranks these matches in order:
+  - the name starts with the text
+  - a word of the name starts with it
+  - the tab's name holds its letters in order
+  - the key's label or the tab's purpose holds it
+
+  The arrows and the page keys move the highlight. Enter goes to the tab or runs the key, and
+  `esc` closes the palette.
+- **`shift+up` and `shift+down` move the highlighted tab one place along the tab line**, while
+  nothing is typed. Past the line's last tab, the tab goes off the line, and moving it back across
+  returns it. Tab and `shift+tab` cycle only the line's tabs, in its order. `RemembersDisplayIn`
+  keeps the order, so without it the move keys say the line keeps its own order. When the file
+  names a tab nowhere, that tab joins the line's end. So each tab that a release adds shows.
+- **`BindTabKeys(map[key]tab)` binds a key that goes to a tab from any tab**, so a program can
+  read the keys from its reader's config. It refuses a tab that `Tabs` lacks, and a key that the
+  table, the tabs or a tab's board already binds, and binds the rest. `SayFault` puts what it
+  refused on the footer.
+- **When the tabs run past the screen, the tab line draws the run around the showing tab.**
+  `‹N` and `N›` count the tabs cut on each side, as tmux marks an overlong window list. When the
+  tabs fit, the line draws as before.
 
 ## A screen opens on a header naming where it is and where each key goes
 
